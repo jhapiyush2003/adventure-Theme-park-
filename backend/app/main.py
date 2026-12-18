@@ -63,7 +63,8 @@ async def guard(request: Request, call_next):
             if True not in allowed:
                 return JSONResponse({"detail": "Cross-site request refused."}, status_code=403)
     try:
-        init()
+        if request.url.path != "/api/health/db":
+            init()
         resp = await call_next(request)
     except SQLAlchemyError:
         log.exception("database error")
