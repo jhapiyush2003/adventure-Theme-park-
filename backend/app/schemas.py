@@ -29,13 +29,6 @@ class BookingIn(QuoteIn):
     client_total: Optional[int] = None
 
 
-class PayIn(Strict):
-    phone: Optional[str] = Field(default=None, max_length=20)
-    method: str
-    scenario: str            # SUCCESS | FAILED | CANCELLED : the demo gateway's test outcome
-    demo_upi_id: Optional[str] = Field(default=None, max_length=40)
-
-
 class CancelIn(Strict):
     phone: Optional[str] = Field(default=None, max_length=20)
     reason: str = Field(default="", max_length=200)

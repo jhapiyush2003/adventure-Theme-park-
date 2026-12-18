@@ -9,11 +9,12 @@ from urllib.parse import urlparse
 from .config import Settings
 from .db import Base, get_engine, session
 from . import routes_admin, routes_booking, routes_public
-from .seed import ensure_admin, seed_catalog
+from .migrate import migrate
+from .seed import backfill_attractions, ensure_admin, seed_catalog
 
 log = logging.getLogger("adventureworld")
-app = FastAPI(title="Adventure World API (DEMO)", version="1.0.0",
-              description="Demo theme-park booking API. All payments are SIMULATED: no real money, cards or UPI.",
+app = FastAPI(title="Adventure World API", version="2.0.0",
+              description="Theme-park booking API. Bookings are pay-at-park: no online payment exists.",
               docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
 _ready = False
 
@@ -23,9 +24,11 @@ def init():
     if _ready:
         return
     Base.metadata.create_all(get_engine())
+    migrate(get_engine())
     db = session()
     try:
         seed_catalog(db)
+        backfill_attractions(db)
         ensure_admin(db)
     finally:
         db.close()

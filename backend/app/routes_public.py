@@ -32,7 +32,7 @@ def set_cookie(resp: Response, name: str, token: str):
 @router.get("/health")
 def health(db: Session = Depends(get_db)):
     db.query(AttractionCategory).first()
-    return {"ok": True, "demo_mode": True}
+    return {"ok": True}
 
 
 @router.get("/catalog")
@@ -52,15 +52,16 @@ def catalog(db: Session = Depends(get_db)):
         zones=[dict(key=z.key, name=z.name, description=z.description) for z in db.query(AttractionCategory).order_by(AttractionCategory.sort)],
         attractions=[dict(id=a.id, slug=a.slug, zone=a.zone, name=a.name, icon=a.icon, description=a.description, age=a.age, height=a.height,
                           duration=a.duration, price=a.price, group_size=a.group_size, group_price=a.group_price, included=a.included,
-                          difficulty=a.difficulty, safety=a.safety, status=a.status, photo_id=a.photo_id, image=a.image) for a in cat.attractions],
+                          difficulty=a.difficulty, safety=a.safety, status=a.status, photo_id=a.photo_id, image=a.image,
+                          category=a.category, thrill=a.thrill, location=a.location, accessibility=a.accessibility, guidelines=a.guidelines, credit=a.credit) for a in cat.attractions],
         products=products,
         extras=[dict(slug=e.slug, kind=e.kind, category=e.category, name=e.name, price=e.price, veg=e.veg, note=e.note) for e in cat.extras if e.active],
         offers=[dict(code=c.code, title=c.title, type=c.type, value=c.value, min_amount=c.min_amount, expiry=c.expiry.isoformat())
                 for c in cat.coupons.values() if c.active and c.expiry >= today],
         hours=[dict(weekday=h.weekday, open=h.open, close=h.close, closed=h.closed) for h in sorted(cat.hours.values(), key=lambda h: h.weekday)],
         settings={k: s[k] for k in ("tax_rate", "weekend_pct", "holiday_pct", "student_pct", "group1_size", "group1_pct", "group2_size",
-                                    "group2_pct", "hold_hours", "cancel_before_days", "holidays")},
-        today=today.isoformat(), max_advance_days=pricing.MAX_ADVANCE_DAYS, demo_mode=True,
+                                    "group2_pct", "auto_confirm", "cancel_before_days", "holidays")},
+        today=today.isoformat(), max_advance_days=pricing.MAX_ADVANCE_DAYS,
     )
 
 
@@ -97,7 +98,7 @@ def contact(body: ContactIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(422, "Enter a valid email address.")
     db.add(ContactMessage(name=body.name.strip(), email=body.email.strip(), subject=body.subject.strip(), message=body.message.strip()))
     db.commit()
-    return {"ok": True, "message": "Thank you. Your message was saved for the park team (demo site: no one will reply)."}
+    return {"ok": True, "message": "Thank you. Your message has been sent to the park team."}
 
 
 # ---------- customer accounts ----------

@@ -1,43 +1,37 @@
 from datetime import timedelta
 
-from .config import now_utc, today_ist
-from .models import Booking, DemoTransaction
+from .config import today_ist
+from .models import Booking
 
-
-def is_expired(b: Booking, hold_hours: int) -> bool:
-    return b.status == "PENDING_PAYMENT" and b.created_at < now_utc() - timedelta(hours=hold_hours)
+STATUS_LABEL = {"PENDING": "Awaiting confirmation", "CONFIRMED": "Confirmed", "CANCEL_REQUESTED": "Cancellation requested",
+                "CANCELLED": "Cancelled", "CHECKED_IN": "Visited"}
+PAYMENT_NOTE = "No payment is taken online. The total is payable at the park on the day of your visit."
 
 
 def can_cancel(b: Booking, settings: dict) -> bool:
-    if b.status not in ("PENDING_PAYMENT", "CONFIRMED") or is_expired(b, settings["hold_hours"]):
+    """A customer may request cancellation until `cancel_before_days` before the visit."""
+    if b.status not in ("PENDING", "CONFIRMED"):
         return False
     return b.visit_date >= today_ist() + timedelta(days=settings["cancel_before_days"])
 
 
-def txn_out(t: DemoTransaction) -> dict:
-    return dict(txn_id=t.txn_id, booking_ref=t.booking.ref, amount=t.amount, method=t.method, status=t.status,
-                is_demo=True, created_at=t.created_at.isoformat() + "Z",
-                label={"DEMO_SUCCESS": "Demo Payment Successful", "DEMO_FAILED": "Demo Payment Failed",
-                       "DEMO_CANCELLED": "Payment Cancelled", "DEMO_REFUNDED": "Demo Refund"}.get(t.status, t.status))
-
-
-def booking_out(b: Booking, settings: dict, txns=None, admin=False) -> dict:
-    expired = is_expired(b, settings["hold_hours"])
+def booking_out(b: Booking, settings: dict, admin=False) -> dict:
     out = dict(
-        ref=b.ref, status="EXPIRED" if expired else b.status, payment_status=b.payment_status, is_demo=True,
+        ref=b.ref, status=b.status, status_label=STATUS_LABEL.get(b.status, b.status), payment_status=b.payment_status,
+        payment_note=PAYMENT_NOTE,
         product_key=b.product_key, product_name=b.product_name, category=b.category, zones=b.zones,
         visit_date=b.visit_date.isoformat(), adults=b.adults, children=b.children, qty=b.qty, guests=b.guests,
         student=b.student, coupon_code=b.coupon_code, gross=b.gross, discount=b.discount, tax=b.tax, total=b.total,
         items=[dict(name=i.name, qty=i.qty, unit_price=i.unit_price, amount=i.amount) for i in b.items],
         contact=dict(name=b.contact_name, email=b.contact_email, phone=b.contact_phone),
-        payment_method=b.payment_method, created_at=b.created_at.isoformat() + "Z", can_cancel=can_cancel(b, settings),
-        hold_until=(b.created_at + timedelta(hours=settings["hold_hours"])).isoformat() + "Z" if b.status == "PENDING_PAYMENT" else None,
-        ticket=None,
+        created_at=b.created_at.isoformat() + "Z", can_cancel=can_cancel(b, settings), ticket=None,
     )
-    if b.ticket and b.status in ("CONFIRMED", "CHECKED_IN", "CANCELLED"):
+    if b.ticket and b.status in ("CONFIRMED", "CHECKED_IN", "CANCEL_REQUESTED"):
         out["ticket"] = dict(code=b.ticket.code, status=b.ticket.status)
-    if txns is not None:
-        out["transactions"] = [txn_out(t) for t in txns]
+    reqs = sorted(getattr(b, "cancel_requests", []) or [], key=lambda r: r.id)
+    if reqs:
+        r = reqs[-1]
+        out["cancellation"] = dict(status=r.status, reason=r.reason, requested_at=r.requested_at.isoformat() + "Z", note=r.decision_note)
     if admin:
         out["id"] = b.id
         out["streams"] = b.streams

@@ -70,6 +70,12 @@ class Attraction(Base):
     photo_id = Column(String(60), default="")                    # optional Unsplash id (fallback)
     image = Column(String(300), default="")                      # optional own image link
     sort = Column(Integer, default=0)
+    category = Column(String(40), default="")                    # discovery category, e.g. "Roller Coasters"
+    thrill = Column(Integer, default=1, nullable=False)          # 1 (gentle) to 5 (extreme)
+    location = Column(String(80), default="")
+    accessibility = Column(Text, default="")
+    guidelines = Column(Text, default="")
+    credit = Column(String(160), default="")                     # photographer / licence line for the reference photo
     __table_args__ = (CheckConstraint("price >= 0", name="ck_attr_price"),)
 
 
@@ -162,15 +168,14 @@ class Booking(Base):
     tax = Column(Integer, nullable=False)
     total = Column(Integer, nullable=False)
     streams = Column(JSON, default=dict)
-    status = Column(String(20), default="PENDING_PAYMENT", nullable=False, index=True)
-    payment_status = Column(String(20), default="UNPAID", nullable=False)
-    payment_method = Column(String(30), default="")
-    is_demo = Column(Boolean, default=True, nullable=False)
+    status = Column(String(20), default="CONFIRMED", nullable=False, index=True)   # PENDING | CONFIRMED | CANCEL_REQUESTED | CANCELLED | CHECKED_IN
+    payment_status = Column(String(20), default="PAY_AT_PARK", nullable=False)       # no online payment exists: the amount is due at the gate
     created_at = Column(DateTime, default=now_utc, nullable=False)
     updated_at = Column(DateTime, default=now_utc, onupdate=now_utc, nullable=False)
     customer = relationship("Customer")
     items = relationship("BookingItem", cascade="all, delete-orphan", order_by="BookingItem.id")
     ticket = relationship("Ticket", uselist=False, back_populates="booking")
+    cancel_requests = relationship("CancellationRequest", viewonly=True, order_by="CancellationRequest.id")
     __table_args__ = (CheckConstraint("total >= 0", name="ck_booking_total"), CheckConstraint("guests >= 1", name="ck_booking_guests"))
 
 
@@ -194,19 +199,6 @@ class Ticket(Base):
     booking = relationship("Booking", back_populates="ticket")
 
 
-class DemoTransaction(Base):
-    __tablename__ = "demo_transactions"
-    id = Column(Integer, primary_key=True)
-    txn_id = Column(String(40), unique=True, nullable=True, index=True)  # DEMO-TXN-AW-2026-000001
-    booking_id = Column(Integer, ForeignKey("bookings.id"), nullable=False, index=True)
-    amount = Column(Integer, nullable=False)
-    method = Column(String(30), nullable=False)
-    status = Column(String(20), nullable=False)       # DEMO_SUCCESS | DEMO_FAILED | DEMO_CANCELLED | DEMO_REFUNDED
-    is_demo = Column(Boolean, default=True, nullable=False)
-    created_at = Column(DateTime, default=now_utc, nullable=False)
-    booking = relationship("Booking")
-
-
 class CheckIn(Base):
     __tablename__ = "check_ins"
     id = Column(Integer, primary_key=True)
@@ -217,14 +209,19 @@ class CheckIn(Base):
     at = Column(DateTime, default=now_utc, nullable=False)
 
 
-class CancellationRecord(Base):
-    __tablename__ = "cancellation_records"
+class CancellationRequest(Base):
+    __tablename__ = "cancellation_requests"
     id = Column(Integer, primary_key=True)
-    booking_id = Column(Integer, ForeignKey("bookings.id"), unique=True, nullable=False)
-    by = Column(String(40), nullable=False)
+    booking_id = Column(Integer, ForeignKey("bookings.id"), nullable=False, index=True)
     reason = Column(String(200), default="")
-    demo_refund_amount = Column(Integer, default=0, nullable=False)
-    at = Column(DateTime, default=now_utc, nullable=False)
+    status = Column(String(12), default="PENDING", nullable=False)     # PENDING | APPROVED | REJECTED
+    requested_by = Column(String(40), default="customer", nullable=False)
+    prior_status = Column(String(20), default="CONFIRMED", nullable=False)
+    decided_by = Column(String(40), default="")
+    decision_note = Column(String(200), default="")
+    requested_at = Column(DateTime, default=now_utc, nullable=False)
+    decided_at = Column(DateTime)
+    booking = relationship("Booking")
 
 
 class OperatingHour(Base):
