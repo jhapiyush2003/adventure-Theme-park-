@@ -10,6 +10,13 @@ _Session = None
 
 
 def normalise_url(url: str) -> str:
+    """Accept what people really paste: quotes, spaces, `DATABASE_URL=...` or `psql '...'` snippets."""
+    import re
+    url = (url or "").strip()
+    m = re.search(r"(postgres(?:ql)?://[^\s'\"]+)", url)
+    if m:
+        url = m.group(1)
+    url = url.strip().strip("'\"")
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
