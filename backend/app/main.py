@@ -37,6 +37,21 @@ def reset_ready():
     _ready = False
 
 
+@app.get("/api/health/db")
+def health_db():
+    """Connectivity check. Shows only the error type and a redacted message; never the connection string."""
+    import re
+    from sqlalchemy import text
+    try:
+        init()
+        with get_engine().connect() as c:
+            c.execute(text("select 1"))
+        return {"ok": True, "database": get_engine().dialect.name}
+    except Exception as e:  # noqa: BLE001
+        msg = re.sub(r"\S+://\S+", "<url>", str(e)).splitlines()[0][:200] if str(e) else ""
+        return JSONResponse({"ok": False, "error": type(e).__name__, "message": msg}, status_code=503)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     # CSRF: browsers always send Origin on cross-site POSTs; refuse if it is not this site
