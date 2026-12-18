@@ -8,7 +8,7 @@ from .config import Settings, today_ist
 from .db import get_db
 from .deps import ADMIN_COOKIE, EMAIL_RE, PHONE_RE, USER_COOKIE, clean_phone, current_user, require_user
 from .models import (Admin, AttractionCategory, ContactMessage, Customer, User)
-from .schemas import AdminLoginIn, ContactIn, LoginIn, QuoteIn, RegisterIn
+from .schemas import AdminLoginIn, ContactIn, LoginIn, PasswordIn, ProfileIn, QuoteIn, RegisterIn
 from .security import (client_ip, hash_password, make_token, rate_limit, valid_password, verify_password)
 from .config import now_utc
 
@@ -152,6 +152,28 @@ def logout(response: Response):
 @router.get("/auth/me")
 def me(u: User | None = Depends(current_user)):
     return {"user": user_out(u) if u else None}
+
+
+@router.patch("/auth/me")
+def update_profile(body: ProfileIn, u: User = Depends(require_user), db: Session = Depends(get_db)):
+    u.name = body.name.strip()
+    c = db.query(Customer).filter(Customer.user_id == u.id).first()
+    if c:
+        c.name = u.name
+    db.commit()
+    return user_out(u)
+
+
+@router.post("/auth/password")
+def change_password(body: PasswordIn, request: Request, u: User = Depends(require_user), db: Session = Depends(get_db)):
+    rate_limit(db, f"pwchange:{u.id}", 5, 900)
+    if not verify_password(body.current, u.password_hash):
+        raise HTTPException(403, "Your current password is incorrect.")
+    if not valid_password(body.new):
+        raise HTTPException(422, "Password must be 8–100 characters with at least one letter and one number.")
+    u.password_hash = hash_password(body.new)
+    db.commit()
+    return {"ok": True}
 
 
 # ---------- admin login (the rest of the admin API is in routes_admin) ----------

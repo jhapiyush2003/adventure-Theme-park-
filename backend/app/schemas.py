@@ -56,3 +56,12 @@ class ContactIn(Strict):
     email: str = Field(max_length=120)
     subject: str = Field(default="", max_length=120)
     message: str = Field(min_length=5, max_length=2000)
+
+
+class ProfileIn(Strict):
+    name: str = Field(min_length=2, max_length=60)
+
+
+class PasswordIn(Strict):
+    current: str = Field(max_length=100)
+    new: str = Field(max_length=100)
