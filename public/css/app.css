@@ -57,7 +57,7 @@ h2{font-size:clamp(2rem,9vw,2.8rem)}
 .features{grid-auto-rows:230px}
 .tools{position:sticky;top:calc(52px + var(--safe-t));z-index:20;background:var(--ivory);padding:10px 0;margin:0 0 6px;flex-wrap:nowrap;overflow-x:auto;gap:8px;scrollbar-width:none}
 .tools::-webkit-scrollbar{display:none}.tools .field{flex:0 0 150px}.tools .grow{flex:0 0 220px}
-.chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:2px 16px 8px;scrollbar-width:none}
+.chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;min-width:0;max-width:calc(100% + 32px);padding:2px 16px 8px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}.chip{flex:0 0 auto}
 .chips.big{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
 .detail-hero{min-height:46vh;padding:calc(76px + var(--safe-t)) 0 28px}
@@ -90,7 +90,8 @@ body.kbd .mobilebar{bottom:0!important}
 .standalone .appbar{padding-top:max(var(--safe-t),8px)}
 .quick .field:first-child{grid-column:span 2}
 .quick .field:nth-child(2){grid-column:span 2;order:0}
-.tools{position:static;display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:10px;padding:4px 0}
+.tools{position:static;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:visible;gap:10px;padding:4px 0}
+.tools .field,.tools .ctl{min-width:0;max-width:100%}
 .tools .field,.tools .grow{flex:none;width:auto}.tools .grow{grid-column:span 2}
 .tools .ctl{min-height:46px;height:46px;padding:0 12px}
 .tools .check{grid-column:span 2;min-height:44px}
