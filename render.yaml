@@ -1,0 +1,30 @@
+# Render Blueprint: backend web service + PostgreSQL. Create via Render Dashboard > New > Blueprint.
+databases:
+  - name: adventure-world-db
+    plan: free          # change to a paid plan for production
+    databaseName: adventure_world
+    user: adventure_world
+
+services:
+  - type: web
+    name: adventure-world-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start        # runs pending migrations on boot
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase: { name: adventure-world-db, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PARK_TIMEZONE
+        value: Asia/Kolkata
+      - key: CORS_ORIGINS
+        sync: false                # set to your Vercel URL, e.g. https://your-app.vercel.app
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
