@@ -102,5 +102,5 @@ import os  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 _public = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "public")
-if not os.environ.get("VERCEL") and os.path.isdir(_public):
+if not os.environ.get("VERCEL") and os.environ.get("SERVE_STATIC", "1") != "0" and os.path.isdir(_public):
     app.mount("/", StaticFiles(directory=_public, html=True), name="site")

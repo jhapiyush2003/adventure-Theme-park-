@@ -90,6 +90,7 @@ def seed_catalog(db: Session):
     today = today_ist()
     for i, (k, n, d) in enumerate(ZONES):
         db.add(AttractionCategory(key=k, name=n, description=d, sort=i))
+    db.flush()   # parents must exist before rows that point at them (Postgres enforces this; SQLite does not)
     n = 0
     for a in A:
         db.add(Attraction(slug=slug(a[1]), zone=a[0], name=a[1], icon=a[2], description=a[3], age=a[4], height=a[5], duration=a[6],

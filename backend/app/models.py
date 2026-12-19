@@ -71,7 +71,7 @@ class Attraction(Base):
     image = Column(String(300), default="")                      # optional own image link
     sort = Column(Integer, default=0)
     category = Column(String(40), default="")                    # discovery category, e.g. "Roller Coasters"
-    thrill = Column(Integer, default=1, nullable=False)          # 1 (gentle) to 5 (extreme)
+    thrill = Column(Integer, default=1, server_default="1", nullable=False)          # 1 (gentle) to 5 (extreme)
     location = Column(String(80), default="")
     accessibility = Column(Text, default="")
     guidelines = Column(Text, default="")

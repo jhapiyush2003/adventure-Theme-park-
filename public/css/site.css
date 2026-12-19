@@ -48,7 +48,6 @@ button{cursor:pointer}
 .g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:24px;min-width:0}
 .pill{display:inline-block;padding:2px 9px;border-radius:2px;background:#eceae4;color:var(--ink);font-size:.64rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-.pill.demo{background:#f6ecd2;color:#6d5012}
 .pill.Confirmed,.pill.Completed,.pill.Paid{background:#dfeee6;color:#1f5a3f}
 .pill.Pending,.pill.Unpaid{background:#f8ecd0;color:#7a560c}
 .pill.Cancelled,.pill.Refunded{background:#f5dfe0;color:#8b1620}
@@ -319,8 +318,6 @@ body.modal-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
 @media print{.ticket .band,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ticket{box-shadow:none;break-inside:avoid-page}.skip{display:none}header,footer,.noprint,.side,.mobilebar,#toast,.atop .btn,.who{display:none!important}.admin{display:block}#page-ticket{padding-top:0}.tw{overflow:visible}th,td{white-space:normal;font-size:.72rem;padding:4px}}
 /* ===== full-stack additions ===== */
-.demo-banner{background:#2a1d05;color:#ffe3a1;text-align:center;font-weight:800;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;padding:9px 14px;position:relative;z-index:50}
-.demo-banner.big{font-size:1.05rem;padding:16px;border:2px solid var(--gold);border-radius:var(--r);margin-bottom:18px;background:#fff3d4;color:#4a3406}
 body.has-banner header{top:34px}
 .menu .drop{position:relative}
 .menu .drop>button{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;opacity:.85;padding:4px 0;display:flex;gap:6px;align-items:center}
@@ -341,8 +338,6 @@ body.has-banner header{top:34px}
 .method{display:flex;gap:12px;align-items:center;padding:14px 16px;border:1px solid #8f897b;border-radius:var(--r);background:#fff;font-weight:700;cursor:pointer}
 .method:has(input:checked){border-color:var(--night);outline:2px solid var(--night)}
 .method input{accent-color:var(--night);width:18px;height:18px}
-.demofields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:16px 0}
-.demofields input[disabled]{background:#f3f1ea;color:#4d4a42}
 .processing{position:fixed;inset:0;z-index:70;background:rgba(6,10,16,.88);color:#fff;display:grid;place-items:center;text-align:center;padding:20px}
 .spinner{width:56px;height:56px;border:5px solid rgba(255,255,255,.25);border-top-color:var(--gold);border-radius:50%;margin:0 auto 20px;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -356,6 +351,5 @@ body.has-banner header{top:34px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .formerr{margin-top:10px}
 .timeline{list-style:none;border-left:2px solid var(--gold);padding-left:18px}.timeline li{margin-bottom:12px}
-.ticket .demo-tag{display:block;background:#fff3d4;color:#4a3406;text-align:center;font-weight:800;font-size:.72rem;letter-spacing:.1em;padding:8px}
 .legal h3{font-size:1.5rem;margin:22px 0 6px}
-@media print{.demo-banner{display:block!important}}
+@media print{

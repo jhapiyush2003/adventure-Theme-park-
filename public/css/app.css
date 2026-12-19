@@ -88,3 +88,9 @@ body.kbd .mobilebar{bottom:0!important}
 @media(max-height:480px) and (orientation:landscape){:root{--tab-h:48px}.tabbar span{display:none}.hero{min-height:auto;padding-bottom:30px}.detail-hero{min-height:auto}}
 /* installed (standalone) app: no browser chrome, so respect the status bar */
 .standalone .appbar{padding-top:max(var(--safe-t),8px)}
+.quick .field:first-child{grid-column:span 2}
+.quick .field:nth-child(2){grid-column:span 2;order:0}
+.tools{position:static;display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:10px;padding:4px 0}
+.tools .field,.tools .grow{flex:none;width:auto}.tools .grow{grid-column:span 2}
+.tools .ctl{min-height:46px;height:46px;padding:0 12px}
+.tools .check{grid-column:span 2;min-height:44px}

@@ -1,0 +1,42 @@
+# Render Blueprint: backend (FastAPI web service) + PostgreSQL.
+# Render dashboard -> New -> Blueprint -> pick this repository.
+#
+# IMPORTANT (checked December 2026, re-check before relying on it):
+#   * Render's FREE Postgres is deleted 30 days after creation. Fine for a trial, NOT for a portfolio you keep.
+#     For anything lasting, upgrade the database plan in Render (a paid plan), or keep using Neon via DATABASE_URL.
+#   * A free web service sleeps after 15 minutes idle; the first request afterwards takes about 30-60 seconds.
+services:
+  - type: web
+    name: adventure-world-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: SERVE_STATIC          # the website itself is served by Vercel; this service is API only
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: adventure-world-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        sync: false                # you type this in the Render dashboard
+      - key: ADMIN_PASSWORD
+        sync: false                # you type this in the Render dashboard
+      - key: ALLOWED_ORIGINS
+        sync: false                # your Vercel address, e.g. https://adventure-theme-park.vercel.app
+
+databases:
+  - name: adventure-world-db
+    plan: free
+    region: singapore
+    databaseName: adventure_world
+    user: adventure_world

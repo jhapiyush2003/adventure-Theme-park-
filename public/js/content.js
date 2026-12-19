@@ -36,21 +36,20 @@
     },
     terms: {
       title: 'Terms of use', lead: 'Using this site.', legal: true,
-      body: [['Portfolio project', 'Adventure World is a fictional park. Bookings and tickets have no cash value and cannot be used at any real park.'], ['Simulated payments', 'The payment step is a simulation. No money moves. Transaction IDs begin with DEMO-TXN.'],
+      body: [['Portfolio project', 'Adventure World is a fictional park. Bookings and tickets have no cash value and cannot be used at any real park.'], ['Payment', 'Nothing is paid on this site. The total shown on a booking is payable at the park on the day of the visit.'],
         ['Accuracy', 'Prices are always calculated by the server at the time of booking.'], ['Fair use', 'Automated abuse or attempts to break the site are not permitted. Rate limits apply.']]
     },
     cancellation: {
       title: 'Cancellation policy', lead: 'How cancellations work.', legal: true,
-      body: [['Online cancellation', 'You can cancel a booking from its confirmation page up to the day before the visit date. Bookings that are checked in, already cancelled or expired cannot be cancelled.'], ['Refunds', 'Cancelling a paid booking records a DEMO_REFUNDED transaction. Because payments are simulated, no money is returned and none was ever taken.'],
-        ['Unpaid bookings', 'A booking waiting for payment holds its places for 48 hours and then expires automatically.']]
+      body: [['Online cancellation', 'You can ask to cancel a booking from its confirmation page up to the day before the visit date. The park team reviews each request. Bookings that are visited or already cancelled cannot be cancelled.'], ['Refunds', 'No money is taken when you book, so there is nothing to refund. A cancelled booking releases its places and voids its ticket.'],
+        ['Pending requests', 'Your booking stays valid until a cancellation request is approved. You will see the decision on the booking page.']]
     },
     faq: [
       ['Is this a real theme park?', 'Not yet. Adventure World is a fictional park built as a portfolio project, so tickets cannot be used anywhere.'],
-      ['Is my payment real?', 'No. Payment is simulated. No real money, card or UPI is used, and the site never asks for card numbers or UPI PINs.'],
-      ['How do I pay?', 'Choose a payment method, then choose an outcome (success, failed or cancelled) and press PAY NOW — DEMO PAYMENT.'],
-      ['What happens if a payment fails?', 'The booking stays unpaid and you can try again. Places are held for 48 hours.'],
-      ['Where is my ticket?', 'After a successful payment you get a QR ticket on the confirmation page. You can print it or download a PDF, and find it again under My bookings or Check booking status.'],
-      ['Can I cancel?', 'Yes, until the day before your visit. See the Cancellation policy.'],
+      ['Do I pay online?', 'No. You book online and pay at the park on the day of your visit. This site never asks for card numbers, UPI details or passwords for payment.'],
+      ['Is my booking guaranteed?', 'Yes, once it shows Confirmed. Your places are held for your visit date and your QR ticket is issued immediately.'],
+      ['Where is my ticket?', 'Right after you book you get a QR ticket on the confirmation page. You can print it or download a PDF, and find it again under My bookings or Check booking status.'],
+      ['Can I cancel?', 'You can request a cancellation until the day before your visit; the park team approves it. See the Cancellation policy.'],
       ['Are children charged differently?', 'Yes. Children aged 3–12 have a lower price. Under-3s enter free.'],
       ['Do weekends cost more?', 'Weekend prices are 15% higher and public holidays 25% higher. The booking page shows the rate for your chosen date.'],
       ['Is there a student discount?', 'Yes, 15% on per-person tickets when all visitors are students with a valid ID. Group discounts start at 10 visitors. They do not stack.'],
