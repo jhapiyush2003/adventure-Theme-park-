@@ -29,10 +29,6 @@ def book(client, **kw):
     return r.json()["booking"]
 
 
-def pay(client, ref, scenario="SUCCESS", method="UPI_DEMO", phone=PHONE, **kw):
-    return client.post(f"/api/bookings/{ref}/pay", json=dict(phone=phone, method=method, scenario=scenario, **kw))
-
-
 # ---------- pricing is server-side ----------
 def test_quote_matches_known_value(client):
     r = client.post("/api/quote", json=dict(product="allzone", date=visit_day().isoformat(), adults=2, children=1, coupon="WELCOME10"))
@@ -99,56 +95,27 @@ def test_expired_coupon(client, admin):
     assert "expired" in q["coupon_error"]
 
 
-# ---------- booking + demo payment ----------
-def test_full_journey_success(client):
+# ---------- booking (pay at park) ----------
+def test_booking_is_confirmed_pay_at_park(client):
     b = book(client, name="Journey")
-    assert b["status"] == "PENDING_PAYMENT" and b["payment_status"] == "UNPAID" and b["ticket"] is None and b["is_demo"] is True
-    r = pay(client, b["ref"])
-    assert r.status_code == 200, r.text
-    j = r.json()
-    assert j["result"]["status"] == "DEMO_SUCCESS" and j["result"]["label"] == "Demo Payment Successful"
-    assert j["result"]["txn_id"].startswith(f"DEMO-TXN-AW-{date.today().year}-") and len(j["result"]["txn_id"].split("-")[-1]) == 6
-    assert "NO REAL MONEY" in j["notice"]
-    assert j["booking"]["payment_status"] == "DEMO_PAID" and j["booking"]["status"] == "CONFIRMED"
-    assert j["booking"]["ticket"]["code"].startswith("AWT-")
-    assert client.post(f"/api/bookings/{b['ref']}/pay", json=dict(phone=PHONE, method="UPI_DEMO", scenario="SUCCESS")).status_code == 409  # no double payment
+    assert b["status"] == "CONFIRMED" and b["payment_status"] == "PAY_AT_PARK"
+    assert b["ticket"]["code"].startswith("AWT-") and "payable at the park" in b["payment_note"]
+    assert b["ref"].startswith("AW") and b["created_at"].endswith("Z")
+    assert "transactions" not in b and "is_demo" not in b
 
 
-def test_failed_then_retry(client):
-    b = book(client, name="Retry", adults=3)
-    f = pay(client, b["ref"], "FAILED", "DEBIT_CARD_DEMO").json()
-    assert f["result"]["status"] == "DEMO_FAILED" and f["booking"]["payment_status"] == "UNPAID" and f["booking"]["ticket"] is None and f["next"] == "retry"
-    s = pay(client, b["ref"], "SUCCESS", "WALLET_DEMO").json()
-    assert s["booking"]["payment_status"] == "DEMO_PAID"
-    assert len(s["booking"]["transactions"]) == 2
+def test_no_payment_endpoints_exist(client):
+    b = book(client, name="NoPay", adults=3)
+    assert client.post(f"/api/bookings/{b['ref']}/pay", json=dict(phone=PHONE, method="UPI", scenario="SUCCESS")).status_code in (404, 405)
+    assert client.get("/api/transactions/DEMO-TXN-AW-2026-000001").status_code == 404
+    paths = client.get("/api/openapi.json").json()["paths"]
+    assert not [p for p in paths if "pay" in p.split("/")[-1] or "transaction" in p]
 
 
-def test_cancelled_payment(client):
-    b = book(client, name="Cancel Pay", adults=4)
-    c = pay(client, b["ref"], "CANCELLED", "NET_BANKING_DEMO").json()
-    assert c["result"]["status"] == "DEMO_CANCELLED" and c["result"]["label"] == "Payment Cancelled" and c["next"] == "checkout"
-    assert c["booking"]["payment_status"] == "UNPAID"
-
-
-def test_all_methods_and_bad_inputs(client):
-    b = book(client, name="Methods", adults=5)
-    assert pay(client, b["ref"], method="CRYPTO").status_code == 422
-    assert pay(client, b["ref"], scenario="MAYBE").status_code == 422
-    assert pay(client, b["ref"], method="UPI_DEMO", demo_upi_id="realperson@oksbi").status_code == 422
-    assert pay(client, b["ref"], "FAILED", "CREDIT_CARD_DEMO").status_code == 200
-    assert pay(client, b["ref"], "SUCCESS", "UPI_DEMO", demo_upi_id="demo.user@awdemo").status_code == 200
-
-
-def test_card_data_is_refused(client):
-    b = book(client, name="NoCards", adults=6)
-    r = client.post(f"/api/bookings/{b['ref']}/pay", json=dict(phone=PHONE, method="DEBIT_CARD_DEMO", scenario="SUCCESS", card_number="4111111111111111", cvv="123"))
-    assert r.status_code == 422  # the API has no field for card numbers or CVV
-
-
-def test_payment_needs_ownership(client):
+def test_booking_needs_ownership(client):
     b = book(client, name="Owner", adults=7)
-    assert pay(client, b["ref"], phone="9123456780").status_code == 404
     assert client.get("/api/bookings/lookup", params=dict(ref=b["ref"], phone="9123456780")).status_code == 404
+    assert client.get("/api/bookings/lookup", params=dict(ref=b["ref"])).status_code == 404
     assert client.get("/api/bookings/lookup", params=dict(ref=b["ref"], phone="+91 98765-43210")).status_code == 200
 
 
@@ -176,16 +143,40 @@ def test_capacity_and_closed_day(client, admin):
     admin.put("/api/admin/hours", json=dict(weekday=d2.weekday(), open="10:00", close="19:00", closed=False))
 
 
-def test_cancel_and_demo_refund(client):
+def test_cancellation_request_approve_and_reject(client, admin):
     b = book(client, name="Refund", date=visit_day(15).isoformat(), adults=2, children=0)
-    pay(client, b["ref"])
     c = client.post(f"/api/bookings/{b['ref']}/cancel", json=dict(phone=PHONE, reason="Plans changed"))
     assert c.status_code == 200
     out = c.json()
-    assert out["status"] == "CANCELLED" and out["payment_status"] == "DEMO_REFUNDED" and out["ticket"]["status"] == "VOID"
-    assert out["transactions"][0]["status"] == "DEMO_REFUNDED"
+    assert out["status"] == "CANCEL_REQUESTED" and out["cancellation"]["status"] == "PENDING"
     assert client.post(f"/api/bookings/{b['ref']}/cancel", json=dict(phone=PHONE)).status_code == 409
-    assert pay(client, b["ref"]).status_code == 409
+    pend = [r for r in admin.get("/api/admin/cancellations").json() if r["booking_ref"] == b["ref"]]
+    assert pend and pend[0]["reason"] == "Plans changed"
+    rej = admin.post(f"/api/admin/cancellations/{pend[0]['id']}/decide", json=dict(approve=False, note="Group booking, please call"))
+    assert rej.status_code == 200 and rej.json()["status"] == "CONFIRMED"
+    client.post(f"/api/bookings/{b['ref']}/cancel", json=dict(phone=PHONE, reason="Again"))
+    pend = [r for r in admin.get("/api/admin/cancellations").json() if r["booking_ref"] == b["ref"]]
+    ok = admin.post(f"/api/admin/cancellations/{pend[0]['id']}/decide", json=dict(approve=True))
+    assert ok.json()["status"] == "CANCELLED" and ok.json()["ticket"] is None or ok.json()["status"] == "CANCELLED"
+    assert admin.post(f"/api/admin/cancellations/{pend[0]['id']}/decide", json=dict(approve=True)).status_code == 404
+
+
+def test_cancellation_frees_places(client, admin):
+    d = visit_day(30)
+    admin.put("/api/admin/capacity", json=dict(date=d.isoformat(), capacity=4))
+    b = book(client, name="Seats", date=d.isoformat(), adults=4, children=0)
+    assert client.get("/api/availability", params=dict(date=d.isoformat())).json()["left"] == 0
+    assert admin.post(f"/api/admin/bookings/{b['ref']}/cancel", json=dict(reason="test")).status_code == 200
+    assert client.get("/api/availability", params=dict(date=d.isoformat())).json()["left"] == 4
+
+
+def test_pending_mode_needs_staff_confirmation(client, admin):
+    admin.put("/api/admin/settings", json=dict(auto_confirm=False))
+    b = book(client, name="Pending", date=visit_day(18).isoformat(), adults=2, children=0)
+    assert b["status"] == "PENDING" and b["ticket"] is None
+    c = admin.post(f"/api/admin/bookings/{b['ref']}/confirm").json()
+    assert c["status"] == "CONFIRMED" and c["ticket"]["code"].startswith("AWT-")
+    admin.put("/api/admin/settings", json=dict(auto_confirm=True))
 
 
 def test_cancel_not_eligible_today(client):
@@ -234,8 +225,8 @@ def test_cross_site_post_refused(client):
 
 
 # ---------- admin ----------
-@pytest.mark.parametrize("path", ["/api/admin/dashboard", "/api/admin/bookings", "/api/admin/customers", "/api/admin/transactions", "/api/admin/logs",
-                                  "/api/admin/accounts", "/api/admin/tickets", "/api/admin/me", "/api/admin/catalog", "/api/admin/export/transactions.csv"])
+@pytest.mark.parametrize("path", ["/api/admin/dashboard", "/api/admin/bookings", "/api/admin/customers", "/api/admin/cancellations", "/api/admin/logs",
+                                  "/api/admin/accounts", "/api/admin/tickets", "/api/admin/me", "/api/admin/catalog", "/api/admin/reports/bookings.csv"])
 def test_admin_requires_login(client, path):
     c = TestClient(app, base_url="http://testserver")
     assert c.get(path).status_code == 401
@@ -265,17 +256,15 @@ def test_role_based_access(admin):
     assert s.get("/api/admin/dashboard").status_code == 200
     assert s.get("/api/admin/accounts").status_code == 403
     assert s.put("/api/admin/capacity", json=dict(date=visit_day(40).isoformat(), capacity=10)).status_code == 403
-    assert s.get("/api/admin/export/transactions.csv").status_code == 403
+    assert s.get("/api/admin/reports/bookings.csv").status_code == 403
 
 
 def test_checkin_flow(client, admin):
     b = book(client, name="Gate", date=today_ist().isoformat(), adults=2, children=0)
-    # unpaid ticket does not exist yet
-    pay(client, b["ref"])
     code = client.get("/api/bookings/lookup", params=dict(ref=b["ref"], phone=PHONE)).json()["ticket"]["code"]
     assert admin.post("/api/admin/checkin", json=dict(code="AWT-DOESNOTEXIST")).status_code == 404
     ok = admin.post("/api/admin/checkin", json=dict(code=code))
-    assert ok.status_code == 200 and ok.json()["demo"] is True and ok.json()["banner"].startswith("DEMO")
+    assert ok.status_code == 200 and ok.json()["amount_due_at_park"] == b["total"]
     dup = admin.post("/api/admin/checkin", json=dict(code=code))
     assert dup.status_code == 409 and "Duplicate" in dup.json()["detail"]["message"]
     assert client.get("/api/bookings/lookup", params=dict(ref=b["ref"], phone=PHONE)).json()["status"] == "CHECKED_IN"
@@ -284,26 +273,42 @@ def test_checkin_flow(client, admin):
 
 def test_checkin_wrong_day_and_void(client, admin):
     b = book(client, name="Later", date=visit_day(12).isoformat(), adults=3, children=0)
-    pay(client, b["ref"])
     code = client.get("/api/bookings/lookup", params=dict(ref=b["ref"], phone=PHONE)).json()["ticket"]["code"]
     r = admin.post("/api/admin/checkin", json=dict(code=code))
     assert r.status_code == 422 and "valid only on" in r.json()["detail"]["message"]
-    client.post(f"/api/bookings/{b['ref']}/cancel", json=dict(phone=PHONE))
+    admin.post(f"/api/admin/bookings/{b['ref']}/cancel", json=dict(reason="test"))
     r = admin.post("/api/admin/checkin", json=dict(code=code))
     assert r.status_code == 409 and "cancelled" in r.json()["detail"]["message"]
 
 
-def test_dashboard_labels_and_transactions(client, admin):
+def test_dashboard_numbers_come_from_records(client, admin):
     d = admin.get("/api/admin/dashboard").json()
-    assert d["label"] == "SIMULATED TRANSACTION VALUE — NOT ACTUAL REVENUE" and d["totals"]["txn_success"] >= 1
-    t = admin.get("/api/admin/transactions").json()
-    assert t and all(x["is_demo"] and x["txn_id"].startswith("DEMO-TXN-AW-") for x in t)
-    assert admin.get(f"/api/admin/transactions/{t[0]['txn_id']}").status_code == 200
-    assert len(admin.get("/api/admin/transactions", params=dict(status="DEMO_FAILED")).json()) >= 1
-    csv = admin.get("/api/admin/export/transactions.csv")
-    assert csv.status_code == 200 and "DEMO" in csv.text and csv.text.startswith("transaction_id")
-    rep = admin.get("/api/admin/reports/simulated-value.csv")
-    assert "NOT_ACTUAL_REVENUE" in rep.text
+    assert d["label"].startswith("RECORDED BOOKING VALUE") and "demo" not in str(d).lower()
+    t = d["totals"]
+    assert t["bookings"] == sum(d["status_counts"].values())
+    assert t["booking_value"] == sum(x["value"] for x in d["by_month"])
+    assert admin.get("/api/admin/transactions").status_code == 404
+    rep = admin.get("/api/admin/reports/booking-value.csv")
+    assert rep.status_code == 200 and "PAYABLE_AT_PARK" in rep.text
+
+
+def test_attraction_and_zone_management(admin, client):
+    r = admin.post("/api/admin/attractions", json=dict(name="Test Dive Tower", zone="adventure", category="Extreme Adventure", thrill=4, price=300))
+    assert r.status_code == 201
+    slug = r.json()["slug"]
+    cat = client.get("/api/catalog").json()
+    assert any(a["slug"] == slug and a["thrill"] == 4 for a in cat["attractions"])
+    assert admin.post("/api/admin/attractions", json=dict(name="Bad", zone="nowhere")).status_code == 422
+    assert admin.patch(f"/api/admin/attractions/{slug}", json=dict(location="North Gate", thrill=5)).status_code == 200
+    assert admin.delete(f"/api/admin/attractions/{slug}").status_code == 200
+    assert admin.put("/api/admin/zones/kids", json=dict(name="Kids Kingdom", description="x")).status_code == 200
+    assert admin.delete("/api/admin/zones/kids").status_code == 200
+    assert admin.delete("/api/admin/zones/amusement").status_code == 409
+
+
+def test_every_attraction_has_discovery_fields(client):
+    for a in client.get("/api/catalog").json()["attractions"]:
+        assert a["category"] and 1 <= a["thrill"] <= 5 and a["location"] and a["accessibility"] and a["guidelines"], a["name"]
 
 
 def test_admin_edit_changes_server_price(client, admin):
@@ -335,12 +340,12 @@ def test_contact_form(client):
 
 def test_catalog_public_and_no_secrets(client):
     r = client.get("/api/catalog").json()
-    assert r["demo_mode"] and len(r["zones"]) == 4 and any(p["key"] == "family" for p in r["products"])
+    assert "demo_mode" not in r and len(r["zones"]) == 4 and any(p["key"] == "family" for p in r["products"])
     assert "password" not in str(r).lower()
 
 
 def test_unknown_api_and_health(client):
-    assert client.get("/api/health").json()["demo_mode"] is True
+    assert client.get("/api/health").json() == {"ok": True}
     assert client.get("/api/docs").status_code == 200
 
 

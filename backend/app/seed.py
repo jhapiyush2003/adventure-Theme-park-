@@ -121,6 +121,39 @@ def seed_catalog(db: Session):
     return True
 
 
+# ---- discovery data for every attraction (category, thrill 1-5, where in the park) ----
+CATEGORY = {"Roller Coaster": "Roller Coasters", "Drop Tower": "Roller Coasters", "Pirate Ship": "Roller Coasters",
+            "Giant Wheel": "Family Rides", "Bumper Cars": "Family Rides", "Family Rides": "Family Rides",
+            "Kids' Rides": "Children's Attractions", "Kids' Splash Pool": "Children's Attractions", "Water Playground": "Children's Attractions",
+            "3D/5D Theatre": "Indoor Attractions", "Trampoline": "Indoor Attractions", "Archery": "Indoor Attractions", "Horror Theatre": "Indoor Attractions"}
+WATER = {"Wave Pool", "Rain Dance", "Lazy River", "Family Slides", "High-Speed Water Slides", "Multi-Lane Racing Slides"}
+THRILL = {"Roller Coaster": 5, "Drop Tower": 5, "Pirate Ship": 4, "Giant Wheel": 1, "Bumper Cars": 2, "Family Rides": 1, "Kids' Rides": 1,
+          "3D/5D Theatre": 2, "Wave Pool": 2, "Rain Dance": 1, "Lazy River": 1, "Family Slides": 2, "High-Speed Water Slides": 5,
+          "Multi-Lane Racing Slides": 4, "Kids' Splash Pool": 1, "Water Playground": 1, "Zipline": 5, "Rope Course": 3, "Rock Climbing": 3,
+          "Sky Cycling": 4, "Wall Climbing": 3, "Paintball": 3, "ATV Ride": 4, "Trampoline": 2, "Archery": 1, "Horror Maze": 3,
+          "Haunted House": 4, "Mystery Escape Room": 3, "Zombie Experience": 4, "Paranormal Experience": 5, "Detective Challenge": 2, "Horror Theatre": 3}
+LOCATION = {"amusement": "Amusement Plaza", "water": "Water World", "adventure": "Adventure Ridge", "horror": "Shadow Quarter"}
+STEP_FREE = {"Giant Wheel", "Family Rides", "Kids' Rides", "Lazy River", "Kids' Splash Pool", "Water Playground", "3D/5D Theatre", "Horror Theatre", "Detective Challenge", "Archery"}
+
+
+def backfill_attractions(db: Session):
+    """Fills the discovery fields for rows created before they existed. Never overwrites an edited value."""
+    changed = False
+    for a in db.query(Attraction).all():
+        if a.category:
+            continue
+        a.category = CATEGORY.get(a.name) or ("Water Rides" if a.name in WATER else "Horror Experiences" if a.zone == "horror" else "Extreme Adventure")
+        a.thrill = THRILL.get(a.name, 2)
+        a.location = LOCATION.get(a.zone, "")
+        a.accessibility = ("Step-free access to the entry. Ask staff about transfer help." if a.name in STEP_FREE
+                           else "Entry involves steps, uneven ground or physical movement. Ask staff about adapted access before queuing.")
+        a.guidelines = (a.safety or "") + " Follow staff instructions at all times."
+        a.credit = "Reference photograph from Unsplash (licensed for free use). It does not show Adventure World's facilities." if a.photo_id else ""
+        changed = True
+    if changed:
+        db.commit()
+
+
 def ensure_admin(db: Session):
     """Creates the first admin from ADMIN_USERNAME / ADMIN_PASSWORD. No default password exists."""
     s = Settings()

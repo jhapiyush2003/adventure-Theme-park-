@@ -15,15 +15,16 @@ from . import pricing
 from .config import now_utc, today_ist
 from .db import get_db
 from .deps import need, log, clean_phone
-from .models import (Admin, AdminActivityLog, AppSetting, Attraction, Booking, CheckIn, Coupon, Customer, ContactMessage, DemoTransaction,
-                     ExtraItem, OperatingHour, Package, ParkCapacity, Ticket, TicketCategory, CancellationRecord)
-from .routes_booking import do_cancel, txns_of
+from .models import (Admin, AdminActivityLog, AppSetting, Attraction, Booking, CheckIn, Coupon, Customer, ContactMessage,
+                     ExtraItem, OperatingHour, Package, ParkCapacity, Ticket, TicketCategory, CancellationRequest, AttractionCategory)
+from .routes_booking import apply_cancel, confirm_booking
 from .security import hash_password, valid_password
-from .serializers import booking_out, txn_out
+from .serializers import booking_out
 
 router = APIRouter(prefix="/api/admin")
 staff, manager, superadmin = need("staff"), need("manager"), need("superadmin")
-LABEL = "SIMULATED TRANSACTION VALUE — NOT ACTUAL REVENUE"
+LABEL = "RECORDED BOOKING VALUE — AMOUNTS ARE PAYABLE AT THE PARK, NOT COLLECTED ONLINE"
+LIVE = ("CONFIRMED", "PENDING", "CANCEL_REQUESTED", "CHECKED_IN")  # bookings that count towards visits and value
 
 
 class Loose(BaseModel):
@@ -48,43 +49,50 @@ def dashboard(days: int = Query(30, ge=1, le=366), a: Admin = Depends(staff), db
     today = today_ist()
     start = today - timedelta(days=days - 1)
     bookings = db.query(Booking).all()
-    paid = [b for b in bookings if b.payment_status == "DEMO_PAID"]
-    refunded = [b for b in bookings if b.payment_status == "DEMO_REFUNDED"]
-    txns = db.query(DemoTransaction).all()
+    live = [b for b in bookings if b.status in LIVE]
     by_day = defaultdict(lambda: {"bookings": 0, "visitors": 0, "value": 0})
-    by_zone, by_product, by_method = Counter(), Counter(), Counter()
-    for b in bookings:
-        if b.status == "CANCELLED":
-            continue
-        if b.payment_status == "DEMO_PAID":
-            by_day[b.visit_date.isoformat()]["value"] += b.total
-            by_product[b.product_name] += b.total
-            for k, v in (b.streams or {}).items():
-                by_zone[k] += v
-        by_day[b.visit_date.isoformat()]["bookings"] += 1
-        by_day[b.visit_date.isoformat()]["visitors"] += b.guests
-    for t in txns:
-        if t.status == "DEMO_SUCCESS":
-            by_method[t.method] += t.amount
+    by_zone, by_product, by_month = Counter(), Counter(), defaultdict(lambda: {"bookings": 0, "visitors": 0, "value": 0})
+    for b in live:
+        k = b.visit_date.isoformat()
+        by_day[k]["bookings"] += 1
+        by_day[k]["visitors"] += b.guests
+        by_day[k]["value"] += b.total
+        by_product[b.product_name] += b.total
+        for z, v in (b.streams or {}).items():
+            by_zone[z] += v
+        m = by_month[b.visit_date.strftime("%Y-%m")]
+        m["bookings"] += 1
+        m["visitors"] += b.guests
+        m["value"] += b.total
     series = []
     d = start
     while d <= today + timedelta(days=14):
         row = by_day.get(d.isoformat(), {"bookings": 0, "visitors": 0, "value": 0})
         series.append(dict(date=d.isoformat(), **row))
         d += timedelta(days=1)
-    checked = db.query(CheckIn).filter(CheckIn.at >= now_utc().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)).count()
+    day0 = now_utc().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=5, minutes=30)
+    checked = db.query(CheckIn).filter(CheckIn.at >= day0).count()
+    cnt = Counter(b.status for b in bookings)
     return dict(
-        label=LABEL, demo=True,
-        totals=dict(bookings=len(bookings), demo_paid=len(paid), pending=sum(b.status == "PENDING_PAYMENT" for b in bookings),
-                    cancelled=sum(b.status == "CANCELLED" for b in bookings), customers=db.query(Customer).count(),
-                    simulated_value=sum(b.total for b in paid), simulated_refunds=sum(b.total for b in refunded),
-                    visitors_today=sum(b.guests for b in bookings if b.visit_date == today and b.status in ("CONFIRMED", "CHECKED_IN")),
-                    checked_in_today=checked, txn_total=len(txns),
-                    txn_success=sum(t.status == "DEMO_SUCCESS" for t in txns), txn_failed=sum(t.status == "DEMO_FAILED" for t in txns),
-                    txn_cancelled=sum(t.status == "DEMO_CANCELLED" for t in txns)),
-        series=series, by_zone=dict(by_zone), by_product=dict(by_product.most_common(8)), by_method=dict(by_method),
-        status_counts=dict(Counter(b.status for b in bookings)),
+        label=LABEL,
+        totals=dict(bookings=len(bookings), confirmed=cnt["CONFIRMED"], pending=cnt["PENDING"], cancelled=cnt["CANCELLED"],
+                    cancel_requests=cnt["CANCEL_REQUESTED"], visited=cnt["CHECKED_IN"], customers=db.query(Customer).count(),
+                    upcoming=sum(1 for b in live if b.visit_date >= today and b.status != "CHECKED_IN"),
+                    booking_value=sum(b.total for b in live),
+                    visitors_today=sum(b.guests for b in live if b.visit_date == today),
+                    checked_in_today=checked),
+        series=series, by_zone=dict(by_zone), by_product=dict(by_product.most_common(8)),
+        by_month=[dict(month=k, **v) for k, v in sorted(by_month.items())],
+        by_ticket=dict(_by_ticket(live)),
+        status_counts=dict(cnt),
     )
+
+
+def _by_ticket(live):
+    c = Counter()
+    for b in live:
+        c[b.product_name] += b.guests
+    return c.most_common(8)
 
 
 # ---------- bookings ----------
@@ -112,7 +120,7 @@ def booking_detail(ref: str, a: Admin = Depends(staff), db: Session = Depends(ge
     b = db.query(Booking).filter(Booking.ref == ref.upper()).first()
     if not b:
         raise HTTPException(404, "Booking not found.")
-    return booking_out(b, pricing.load_settings(db), txns_of(db, b), admin=True)
+    return booking_out(b, pricing.load_settings(db), admin=True)
 
 
 class CancelBody(Loose):
@@ -126,10 +134,55 @@ def admin_cancel(ref: str, body: CancelBody, a: Admin = Depends(manager), db: Se
         raise HTTPException(404, "Booking not found.")
     if b.status in ("CANCELLED", "CHECKED_IN"):
         raise HTTPException(409, "This booking cannot be cancelled.")
-    do_cancel(db, b, "admin:" + a.username, body.reason)
+    apply_cancel(db, b, "admin:" + a.username, body.reason)
     log(db, a, "cancel_booking", b.ref)
     db.commit()
-    return booking_out(b, pricing.load_settings(db), txns_of(db, b), admin=True)
+    return booking_out(b, pricing.load_settings(db), admin=True)
+
+
+@router.post("/bookings/{ref}/confirm")
+def admin_confirm(ref: str, a: Admin = Depends(staff), db: Session = Depends(get_db)):
+    b = db.query(Booking).filter(Booking.ref == ref.upper()).with_for_update().first()
+    if not b:
+        raise HTTPException(404, "Booking not found.")
+    if b.status != "PENDING":
+        raise HTTPException(409, "Only a pending booking can be confirmed.")
+    confirm_booking(db, b)
+    log(db, a, "confirm_booking", b.ref)
+    db.commit()
+    db.refresh(b)
+    return booking_out(b, pricing.load_settings(db), admin=True)
+
+
+@router.get("/cancellations")
+def cancellations(status: str = "PENDING", a: Admin = Depends(staff), db: Session = Depends(get_db)):
+    q = db.query(CancellationRequest)
+    if status:
+        q = q.filter(CancellationRequest.status == status)
+    return [dict(id=r.id, booking_ref=r.booking.ref, name=r.booking.contact_name, phone=r.booking.contact_phone, visit_date=r.booking.visit_date.isoformat(),
+                 total=r.booking.total, reason=r.reason, status=r.status, requested_by=r.requested_by, requested_at=r.requested_at.isoformat() + "Z",
+                 decided_by=r.decided_by, note=r.decision_note) for r in q.order_by(CancellationRequest.id.desc()).limit(200).all()]
+
+
+class DecisionBody(Loose):
+    approve: bool
+    note: str = Field(default="", max_length=200)
+
+
+@router.post("/cancellations/{rid}/decide")
+def decide_cancellation(rid: int, body: DecisionBody, a: Admin = Depends(manager), db: Session = Depends(get_db)):
+    r = db.get(CancellationRequest, rid)
+    if not r or r.status != "PENDING":
+        raise HTTPException(404, "No pending request with this ID.")
+    b = db.query(Booking).filter(Booking.id == r.booking_id).with_for_update().first()
+    if body.approve:
+        apply_cancel(db, b, "admin:" + a.username, note=body.note)
+    else:
+        r.status, r.decided_by, r.decision_note, r.decided_at = "REJECTED", "admin:" + a.username, body.note[:200], now_utc()
+        b.status = r.prior_status if r.prior_status in ("PENDING", "CONFIRMED") else "CONFIRMED"
+    log(db, a, "cancellation_" + ("approved" if body.approve else "rejected"), b.ref)
+    db.commit()
+    return booking_out(b, pricing.load_settings(db), admin=True)
 
 
 # ---------- customers ----------
@@ -143,7 +196,7 @@ def customers(q: str = "", a: Admin = Depends(staff), db: Session = Depends(get_
     for c in query.order_by(Customer.id.desc()).limit(300).all():
         bs = db.query(Booking).filter(Booking.customer_id == c.id).all()
         out.append(dict(id=c.id, name=c.name, phone=c.phone, email=c.email, has_account=c.user_id is not None, bookings=len(bs),
-                        simulated_value=sum(b.total for b in bs if b.payment_status == "DEMO_PAID")))
+                        booking_value=sum(b.total for b in bs if b.status in LIVE)))
     return out
 
 
@@ -158,7 +211,7 @@ def tickets(q: str = "", a: Admin = Depends(staff), db: Session = Depends(get_db
     if q.strip():
         query = query.filter(or_(Ticket.code.ilike(f"%{q.strip()}%"), Booking.ref.ilike(f"%{q.strip()}%"), Booking.contact_name.ilike(f"%{q.strip()}%")))
     return [dict(code=t.code, status=t.status, booking_ref=t.booking.ref, name=t.booking.contact_name, visit_date=t.booking.visit_date.isoformat(),
-                 guests=t.booking.guests, is_demo=True) for t in query.order_by(Ticket.id.desc()).limit(200).all()]
+                 guests=t.booking.guests) for t in query.order_by(Ticket.id.desc()).limit(200).all()]
 
 
 @router.post("/checkin")
@@ -169,8 +222,7 @@ def checkin(body: CheckInBody, a: Admin = Depends(staff), db: Session = Depends(
     if t is None:
         raise HTTPException(404, "Invalid ticket: this code does not exist.")
     b = t.booking
-    info = dict(booking_ref=b.ref, name=b.contact_name, guests=b.guests, product=b.product_name, visit_date=b.visit_date.isoformat(), demo=True,
-                banner="DEMO BOOKING — NOT A REAL TICKET")
+    info = dict(booking_ref=b.ref, name=b.contact_name, guests=b.guests, product=b.product_name, visit_date=b.visit_date.isoformat(), amount_due_at_park=b.total)
     if t.status == "VOID" or b.status == "CANCELLED":
         raise HTTPException(409, detail=dict(message="This ticket was cancelled and is not valid.", **info))
     prior = db.query(CheckIn).filter(CheckIn.ticket_id == t.id).first()
@@ -179,8 +231,8 @@ def checkin(body: CheckInBody, a: Admin = Depends(staff), db: Session = Depends(
                                             **info))
     if b.visit_date != today_ist():
         raise HTTPException(422, detail=dict(message=f"This ticket is valid only on {b.visit_date.isoformat()}.", **info))
-    if b.payment_status != "DEMO_PAID":
-        raise HTTPException(409, detail=dict(message="This booking is not paid (demo).", **info))
+    if b.status == "PENDING":
+        raise HTTPException(409, detail=dict(message="This booking has not been confirmed yet.", **info))
     try:
         db.add(CheckIn(ticket_id=t.id, booking_id=b.id, admin_id=a.id, guests=b.guests))
         t.status, b.status = "USED", "CHECKED_IN"
@@ -190,32 +242,6 @@ def checkin(body: CheckInBody, a: Admin = Depends(staff), db: Session = Depends(
         db.rollback()
         raise HTTPException(409, detail=dict(message="Duplicate check-in: this ticket was already used.", **info))
     return dict(ok=True, message="Check-in successful. Admit " + str(b.guests) + " visitor(s).", **info)
-
-
-# ---------- transactions ----------
-@router.get("/transactions")
-def transactions(q: str = "", status: str = "", method: str = "", a: Admin = Depends(staff), db: Session = Depends(get_db), limit: int = Query(200, le=1000)):
-    return [txn_out(t) for t in _txn_query(db, q, status, method).limit(limit).all()]
-
-
-def _txn_query(db, q, status, method):
-    query = db.query(DemoTransaction).join(Booking)
-    if q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter(or_(DemoTransaction.txn_id.ilike(like), Booking.ref.ilike(like), Booking.contact_name.ilike(like)))
-    if status:
-        query = query.filter(DemoTransaction.status == status)
-    if method:
-        query = query.filter(DemoTransaction.method == method)
-    return query.order_by(DemoTransaction.id.desc())
-
-
-@router.get("/transactions/{txn_id}")
-def transaction_detail(txn_id: str, a: Admin = Depends(staff), db: Session = Depends(get_db)):
-    t = db.query(DemoTransaction).filter(DemoTransaction.txn_id == txn_id).first()
-    if not t:
-        raise HTTPException(404, "Transaction not found.")
-    return dict(txn_out(t), customer=t.booking.contact_name, booking=booking_out(t.booking, pricing.load_settings(db)), label_note=LABEL)
 
 
 def csv_response(name, header, rows):
@@ -228,12 +254,6 @@ def csv_response(name, header, rows):
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
-@router.get("/export/transactions.csv")
-def export_txn(q: str = "", status: str = "", method: str = "", a: Admin = Depends(manager), db: Session = Depends(get_db)):
-    rows = [[t.txn_id, t.booking.ref, t.amount, t.method, t.status, "DEMO", t.created_at.isoformat()] for t in _txn_query(db, q, status, method).all()]
-    return csv_response("demo-transactions.csv", ["transaction_id", "booking_ref", "amount_inr_simulated", "method", "status", "mode", "created_utc"], rows)
-
-
 @router.get("/reports/{kind}.csv")
 def report(kind: str, date_from: str = "", date_to: str = "", a: Admin = Depends(manager), db: Session = Depends(get_db)):
     today = today_ist()
@@ -242,7 +262,7 @@ def report(kind: str, date_from: str = "", date_to: str = "", a: Admin = Depends
         raise HTTPException(422, "Choose a valid range of up to 10 years.")
     bs = db.query(Booking).filter(Booking.visit_date >= d1, Booking.visit_date <= d2).order_by(Booking.visit_date).all()
     if kind == "bookings":
-        return csv_response("bookings.csv", ["ref", "visit_date", "name", "phone", "product", "guests", "status", "payment_status", "total_simulated"],
+        return csv_response("bookings.csv", ["ref", "visit_date", "name", "phone", "product", "guests", "status", "payment_status", "total_inr"],
                             [[b.ref, b.visit_date, b.contact_name, b.contact_phone, b.product_name, b.guests, b.status, b.payment_status, b.total] for b in bs])
     if kind == "visitors":
         per = defaultdict(lambda: [0, 0, 0])
@@ -252,12 +272,12 @@ def report(kind: str, date_from: str = "", date_to: str = "", a: Admin = Depends
                 per[b.visit_date][1] += 1
                 per[b.visit_date][2] += b.guests if b.status == "CHECKED_IN" else 0
         return csv_response("visitors.csv", ["date", "expected_visitors", "bookings", "checked_in_visitors"], [[d, *v] for d, v in sorted(per.items())])
-    if kind == "simulated-value":
+    if kind == "booking-value":
         per = defaultdict(int)
         for b in bs:
-            if b.payment_status == "DEMO_PAID":
+            if b.status in LIVE:
                 per[b.visit_date] += b.total
-        return csv_response("simulated-value.csv", ["date", "SIMULATED_TRANSACTION_VALUE_NOT_ACTUAL_REVENUE"], [[d, v] for d, v in sorted(per.items())])
+        return csv_response("booking-value.csv", ["date", "RECORDED_BOOKING_VALUE_INR_PAYABLE_AT_PARK"], [[d, v] for d, v in sorted(per.items())])
     raise HTTPException(404, "Unknown report.")
 
 
@@ -281,6 +301,85 @@ class AttractionIn(Loose):
     safety: Optional[str] = Field(None, max_length=300)
     status: Optional[str] = Field(None, pattern="^(Open|Closed|Maintenance)$")
     image: Optional[str] = Field(None, max_length=300, pattern=r"^(https://\S+|/assets/\S+|)$")
+    category: Optional[str] = Field(None, max_length=40)
+    thrill: Optional[int] = Field(None, ge=1, le=5)
+    location: Optional[str] = Field(None, max_length=80)
+    accessibility: Optional[str] = Field(None, max_length=300)
+    guidelines: Optional[str] = Field(None, max_length=400)
+    credit: Optional[str] = Field(None, max_length=160)
+    difficulty: Optional[str] = Field(None, max_length=20)
+
+
+class AttractionNew(AttractionIn):
+    name: str = Field(min_length=2, max_length=80)
+    zone: str = Field(max_length=20)
+
+
+def make_slug(db, name):
+    import re as _re
+    base = _re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:50] or "attraction"
+    slug, n = base, 2
+    while db.query(Attraction.id).filter(Attraction.slug == slug).first():
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+@router.post("/attractions", status_code=201)
+def create_attraction(body: AttractionNew, a: Admin = Depends(manager), db: Session = Depends(get_db)):
+    if not db.query(AttractionCategory).filter(AttractionCategory.key == body.zone).first():
+        raise HTTPException(422, "Unknown zone.")
+    data = body.model_dump(exclude_none=True)
+    x = Attraction(slug=make_slug(db, body.name), sort=db.query(Attraction).count() + 1)
+    apply(x, data, list(AttractionNew.model_fields.keys()))
+    db.add(x)
+    log(db, a, "create_attraction", x.slug)
+    db.commit()
+    return {"ok": True, "slug": x.slug}
+
+
+@router.delete("/attractions/{slug}")
+def delete_attraction(slug: str, a: Admin = Depends(manager), db: Session = Depends(get_db)):
+    x = db.query(Attraction).filter(Attraction.slug == slug).first()
+    if not x:
+        raise HTTPException(404, "Attraction not found.")
+    db.delete(x)
+    log(db, a, "delete_attraction", slug)
+    db.commit()
+    return {"ok": True}
+
+
+class ZoneIn(Loose):
+    name: str = Field(min_length=2, max_length=60)
+    description: str = Field(default="", max_length=300)
+
+
+@router.put("/zones/{key}")
+def save_zone(key: str, body: ZoneIn, a: Admin = Depends(manager), db: Session = Depends(get_db)):
+    """Create a zone/category or rename an existing one."""
+    import re as _re
+    if not _re.fullmatch(r"[a-z0-9]{2,20}", key):
+        raise HTTPException(422, "Zone key: 2-20 lowercase letters or digits.")
+    z = db.query(AttractionCategory).filter(AttractionCategory.key == key).first()
+    if z is None:
+        z = AttractionCategory(key=key, sort=db.query(AttractionCategory).count() + 1)
+        db.add(z)
+    z.name, z.description = body.name.strip(), body.description.strip()
+    log(db, a, "save_zone", key)
+    db.commit()
+    return {"ok": True}
+
+
+@router.delete("/zones/{key}")
+def delete_zone(key: str, a: Admin = Depends(manager), db: Session = Depends(get_db)):
+    z = db.query(AttractionCategory).filter(AttractionCategory.key == key).first()
+    if not z:
+        raise HTTPException(404, "Zone not found.")
+    if db.query(Attraction.id).filter(Attraction.zone == key).first():
+        raise HTTPException(409, "Move or delete this zone's attractions first.")
+    db.delete(z)
+    log(db, a, "delete_zone", key)
+    db.commit()
+    return {"ok": True}
 
 
 @router.patch("/attractions/{slug}")
@@ -355,7 +454,8 @@ def admin_catalog(a: Admin = Depends(staff), db: Session = Depends(get_db)):
     return dict(
         tickets=[dict(key=t.key, name=t.name, category=t.category, adult=t.pricing.adult_price, child=t.pricing.child_price, active=t.active) for t in db.query(TicketCategory).order_by(TicketCategory.sort)],
         packages=[dict(key=p.key, name=p.name, price=p.price, active=p.active, people=p.people, kids=p.kids) for p in db.query(Package).order_by(Package.sort)],
-        attractions=[dict(slug=x.slug, zone=x.zone, name=x.name, price=x.price, group_price=x.group_price, status=x.status, included=x.included) for x in cat.attractions],
+        attractions=[dict(slug=x.slug, zone=x.zone, name=x.name, price=x.price, group_price=x.group_price, status=x.status, included=x.included, category=x.category, thrill=x.thrill) for x in cat.attractions],
+        zones=[dict(key=z.key, name=z.name, description=z.description) for z in db.query(AttractionCategory).order_by(AttractionCategory.sort)],
         extras=[dict(slug=e.slug, kind=e.kind, name=e.name, price=e.price, active=e.active) for e in cat.extras],
         coupons=[dict(code=c.code, title=c.title, type=c.type, value=c.value, min_amount=c.min_amount, expiry=c.expiry.isoformat(), active=c.active, used=c.used_count) for c in db.query(Coupon)],
         hours=[dict(weekday=h.weekday, open=h.open, close=h.close, closed=h.closed) for h in sorted(cat.hours.values(), key=lambda h: h.weekday)],
@@ -442,7 +542,7 @@ class SettingsIn(Loose):
     group1_pct: Optional[int] = Field(None, ge=0, le=90)
     group2_size: Optional[int] = Field(None, ge=2, le=1000)
     group2_pct: Optional[int] = Field(None, ge=0, le=90)
-    hold_hours: Optional[int] = Field(None, ge=1, le=720)
+    auto_confirm: Optional[bool] = None
     cancel_before_days: Optional[int] = Field(None, ge=0, le=30)
     holidays: Optional[list[date]] = None
 

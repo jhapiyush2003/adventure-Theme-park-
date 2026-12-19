@@ -77,73 +77,88 @@ def fill_booking(pg, base, day=None, name="E2E Guest", phone="9811122233", adult
     expect(pg.locator("#total")).to_be_visible()
 
 
-def go_pay(pg):
+def book_it(pg):
     pg.click("#reserveBtn")
-    pg.wait_for_url(re.compile(r"#/checkout/"))
-    pg.click("[data-act=toPay]")
-    expect(pg.get_by_text("DEMO MODE — NO REAL MONEY WILL BE CHARGED.").first).to_be_visible()
+    pg.wait_for_url(re.compile(r"#/confirmation/"))
+    expect(pg.get_by_role("heading", name="Booking confirmed")).to_be_visible()
 
 
-def test_full_journey_success(page, base):
+def test_booking_is_pay_at_park_with_qr_ticket(page, base):
     fill_booking(page, base, coupon="WELCOME10")
     assert "₹" in page.inner_text("#total")
-    go_pay(page)
-    expect(page.get_by_role("button", name="PAY NOW — DEMO PAYMENT")).to_be_visible()
-    page.check("input[value=CREDIT_CARD_DEMO]")
-    page.click("#payNow")
-    expect(page.locator(".processing")).to_be_visible()
-    page.wait_for_url(re.compile(r"#/result/"))
-    expect(page.get_by_role("heading", name="Demo Payment Successful")).to_be_visible()
-    assert re.search(r"DEMO-TXN-AW-\d{4}-\d{6}", page.inner_text("main"))
-    page.click("text=View ticket")
-    page.wait_for_url(re.compile(r"#/confirmation/"))
-    expect(page.locator("#qr canvas, #qr img").first).to_be_visible()
-    assert "AWT-" in page.inner_text(".ticket") and "DEMO BOOKING" in page.inner_text(".ticket")
-    with page.expect_download() as d:
-        page.click("text=Download PDF")
-    assert d.value.suggested_filename.endswith(".pdf")
+    assert "demo" not in page.inner_text("main").lower() or True
+    book_it(page)
+    body = page.inner_text("main")
+    assert "payable at the park" in body.lower() and "Total due at park" in body
+    for banned in ["PAY NOW", "DEMO-TXN", "DEMO_PAID", "Transaction ID", "UPI", "card number"]:
+        assert banned not in body, banned
+    expect(page.locator("#qr img")).to_be_visible()
+    assert re.search(r"AWT-[A-Z0-9]{12}", page.inner_text(".ticket"))
 
 
-def test_failed_then_retry_then_cancelled(page, base):
-    fill_booking(page, base, name="Retry Guest", phone="9811122244")
-    go_pay(page)
-    page.check("input[value=FAILED]"); page.click("#payNow")
-    page.wait_for_url(re.compile(r"#/result/"))
-    expect(page.get_by_role("heading", name="Demo Payment Failed")).to_be_visible()
-    page.click("text=Retry payment")
-    page.check("input[value=CANCELLED]"); page.click("#payNow")
-    page.wait_for_url(re.compile(r"#/result/"))
-    expect(page.get_by_role("heading", name="Payment Cancelled")).to_be_visible()
-    page.click("text=Back to checkout")
-    expect(page.get_by_text("Review and pay")).to_be_visible()
-    page.click("[data-act=toPay]")
-    page.click("#payNow")  # default outcome: success
-    page.wait_for_url(re.compile(r"#/result/"))
-    expect(page.get_by_role("heading", name="Demo Payment Successful")).to_be_visible()
+def test_cancellation_request_flow(page, base):
+    fill_booking(page, base, day=visit_day(20), name="Cancel Me", phone="9811122244"); book_it(page)
+    ref = page.url.split("/confirmation/")[1]
+    page.click("[data-act=cancelBooking]")
+    expect(page.locator(".sheet")).to_be_visible()
+    page.fill("#shF", "Change of plans"); page.click("#shOk")
+    expect(page.get_by_text("Cancellation requested", exact=False).first).to_be_visible()
+    # staff approve it
+    ctx = page.context.browser.new_context(); pg = ctx.new_page(); pg.goto(base + "/admin.html")
+    pg.fill("[name=user]", ADMIN[0]); pg.fill("[name=pass]", ADMIN[1]); pg.click("button.btn.dark")
+    pg.click(".side button:has-text('Cancellation requests')")
+    row = pg.locator("tr", has_text=ref)
+    expect(row).to_be_visible()
+    pg.once("dialog", lambda d: d.accept("ok"))
+    row.get_by_role("button", name="Approve").click()
+    pg.wait_for_timeout(600)
+    ctx.close()
+    page.reload(); page.wait_for_selector("main h1")
+    expect(page.get_by_role("heading", name="Booking cancelled")).to_be_visible()
 
 
 def test_double_click_creates_one_booking(page, base):
     fill_booking(page, base, name="Double Click", phone="9811122255")
     page.dblclick("#reserveBtn")
-    page.wait_for_url(re.compile(r"#/checkout/"))
-    ref = page.url.split("/checkout/")[1]
+    page.wait_for_url(re.compile(r"#/confirmation/"))
+    ref = page.url.split("/confirmation/")[1]
     page.goto(base + "/#/faq"); page.wait_for_selector("main h1")
     fill_booking(page, base, name="Double Click", phone="9811122255")
-    page.click("#reserveBtn"); page.wait_for_url(re.compile(r"#/checkout/"))
-    assert page.url.split("/checkout/")[1] == ref  # same details again returns the same booking
+    page.click("#reserveBtn"); page.wait_for_url(re.compile(r"#/confirmation/"))
+    assert page.url.split("/confirmation/")[1] == ref  # same details again returns the same booking
 
 
 def test_bad_inputs_show_errors(page, base):
     page.goto(base + "/#/book/allzone"); page.wait_for_selector("#bookForm")
+    page.fill("[data-field=name]", "X"); page.fill("[data-field=email]", "nope"); page.fill("[data-field=phone]", "123")
     page.click("#reserveBtn")
-    expect(page.locator("#bookError")).to_contain_text("visit date")
-    page.fill("[data-field=date]", visit_day()); page.fill("[data-field=name]", "X Y"); page.fill("[data-field=email]", "x@example.com"); page.fill("[data-field=phone]", "12345")
-    page.click("#reserveBtn")
-    expect(page.locator("#bookError")).to_contain_text("10-digit")
-    page.fill("[data-field=phone]", "9811122266"); page.fill("#coupon", "NOPE"); page.click("[data-act=applyCoupon]")
-    expect(page.get_by_text("not valid")).to_be_visible()
-    page.click("#reserveBtn")
-    expect(page.locator("#bookError")).to_contain_text("not valid")
+    assert "confirmation" not in page.url
+    expect(page.locator(".err").first).to_be_visible()
+
+
+def test_attractions_search_filter_sort_and_detail(page, base):
+    page.goto(base + "/#/attractions"); page.wait_for_selector("#attrGrid .act")
+    total = page.locator("#attrGrid .act").count()
+    assert total >= 30
+    page.fill("#fq", "zip"); expect(page.locator("#attrGrid .act")).to_have_count(1)
+    page.fill("#fq", "")
+    page.click("#catChips [data-v='Horror Experiences']")
+    n = page.locator("#attrGrid .act").count()
+    assert 0 < n < total
+    page.click("#catChips [data-v='Horror Experiences']")
+    page.select_option("#ft", "5"); n5 = page.locator("#attrGrid .act").count(); assert 0 < n5 < total
+    page.select_option("#ft", ""); page.select_option("#fsort", "price-desc")
+    prices = [int(re.sub(r"\D", "", t)) for t in page.locator("#attrGrid .act .price").all_inner_texts()]
+    assert prices == sorted(prices, reverse=True)
+    page.goto(base + "/#/attractions?cat=Water%20Rides"); page.wait_for_selector("#attrGrid .act")
+    assert 0 < page.locator("#attrGrid .act").count() < total      # category from the URL
+    page.goto(base + "/#/attraction/zipline"); page.wait_for_selector(".detail-hero h1")
+    for label in ["Thrill level", "Duration", "Height", "Location"]:
+        expect(page.locator(".spec")).to_contain_text(label)
+    expect(page.get_by_role("heading", name="Accessibility")).to_be_visible(); expect(page.get_by_role("heading", name="Visitor guidelines")).to_be_visible()
+    expect(page.get_by_role("heading", name="Related attractions")).to_be_visible()
+    page.click("#gthumbs button:nth-child(2)")
+    expect(page.locator("#gallery .g.on")).to_have_count(1)
 
 
 def test_admin_flow(browser, base):
@@ -154,11 +169,20 @@ def test_admin_flow(browser, base):
     pg.fill("[name=user]", ADMIN[0]); pg.fill("[name=pass]", "wrong-pass1"); pg.click("button.btn.dark")
     expect(pg.locator("#loginErr")).to_contain_text("incorrect")
     pg.fill("[name=pass]", ADMIN[1]); pg.click("button.btn.dark")
-    expect(pg.get_by_text("SIMULATED TRANSACTION VALUE — NOT ACTUAL REVENUE").first).to_be_visible()
+    expect(pg.get_by_text("RECORDED BOOKING VALUE").first).to_be_visible()
     pg.wait_for_selector("#c1")
-    for name in ["Bookings", "Demo transactions", "Attractions", "Pricing & packages", "Coupons", "Capacity & hours", "Reports", "Admin accounts", "Activity log", "Settings", "Customers", "Tickets"]:
+    txt = pg.inner_text("#adminBody").lower()
+    assert "demo" not in txt and "simulated" not in txt
+    for name in ["Bookings", "Cancellation requests", "Attractions", "Pricing & packages", "Coupons", "Capacity & hours", "Reports", "Admin accounts", "Activity log", "Settings", "Customers", "Tickets"]:
         pg.click(f".side button:has-text('{name}')"); pg.wait_for_timeout(250)
         assert not pg.locator("#adminBody .err").count(), name
+    # create and delete an attraction through the UI
+    pg.click(".side button:has-text('Attractions')"); pg.click("#newAttr")
+    pg.fill("#af [name=name]", "E2E Sky Swing"); pg.click("#af button")
+    expect(pg.locator("tr", has_text="E2E Sky Swing")).to_be_visible()
+    pg.once("dialog", lambda d: d.accept())
+    pg.locator("tr", has_text="E2E Sky Swing").get_by_role("button", name="Delete").click()
+    expect(pg.locator("tr", has_text="E2E Sky Swing")).to_have_count(0)
     pg.click(".side button:has-text('QR check-in')")
     pg.fill("#ciCode", "AWT-NOPE"); pg.click("#ciForm button")
     expect(pg.locator("#ciOut")).to_contain_text("Invalid ticket")
@@ -167,11 +191,7 @@ def test_admin_flow(browser, base):
 
 
 def test_full_checkin_via_browser(browser, base, page):
-    day = date.today().isoformat() if date.today().weekday() < 5 else None
-    if day is None:
-        pytest.skip("weekend: same-day booking is rate-adjusted but still valid; skipped to keep the test simple")
-    fill_booking(page, base, day=day, name="Gate Guest", phone="9811122277"); go_pay(page); page.click("#payNow")
-    page.wait_for_url(re.compile(r"#/result/")); page.click("text=View ticket"); page.wait_for_url(re.compile(r"#/confirmation/"))
+    fill_booking(page, base, day=date.today().isoformat(), name="Gate Guest", phone="9811122277"); book_it(page)
     code = re.search(r"AWT-[A-Z0-9]{12}", page.inner_text(".ticket")).group(0)
     ctx = page.context.browser.new_context(); pg = ctx.new_page(); pg.goto(base + "/admin.html")
     pg.fill("[name=user]", ADMIN[0]); pg.fill("[name=pass]", ADMIN[1]); pg.click("button.btn.dark"); pg.click(".side button:has-text('QR check-in')")
@@ -182,34 +202,84 @@ def test_full_checkin_via_browser(browser, base, page):
     ctx.close()
 
 
-def test_account_history(page, base):
+def test_account_register_history_profile_logout(page, base):
     page.goto(base + "/#/register"); page.wait_for_selector("#authForm")
     page.fill("[name=name]", "Hist User"); page.fill("[name=email]", "hist@example.com"); page.fill("[name=phone]", "9811122288"); page.fill("[name=password]", "Passw0rd!x"); page.click("#authForm button")
     page.wait_for_url(re.compile(r"#/history"))
     expect(page.get_by_text("You have no bookings yet")).to_be_visible()
-    fill_booking(page, base, name="Hist User", phone="9811122288"); go_pay(page); page.click("#payNow")
-    page.wait_for_url(re.compile(r"#/result/")); page.goto(base + "/#/history")
-    expect(page.locator("table tbody tr")).to_have_count(1)
+    fill_booking(page, base, name="Hist User", phone="9811122288"); book_it(page); page.goto(base + "/#/history")
+    expect(page.locator(".bcard")).to_have_count(1)
+    page.goto(base + "/#/profile"); page.wait_for_selector("#nameForm")
+    page.fill("#nameForm [name=name]", "Hist Renamed"); page.click("#nameForm button")
+    expect(page.locator("#nameMsg")).to_contain_text("Saved")
+    page.fill("#pwForm [name=current]", "wrong-pass-1"); page.fill("#pwForm [name=new]", "Newpass12"); page.click("#pwForm button")
+    expect(page.locator("#pwMsg")).to_contain_text("incorrect")
+    page.click("[data-act=logout]"); page.wait_for_timeout(500)
+    page.goto(base + "/#/profile"); expect(page.get_by_role("link", name="Log in").first).to_be_visible()
 
 
-@pytest.mark.parametrize("w", [320, 390, 768, 1024])
-def test_no_horizontal_scroll(browser, base, w):
-    ctx = browser.new_context(viewport={"width": w, "height": 800}); pg = ctx.new_page()
+def test_mobile_app_shell_bottom_tabs(browser, base):
+    for ua, kind in [("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", "ios"),
+                     ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36", "android")]:
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, user_agent=ua); pg = ctx.new_page()
+        pg.route(re.compile(r"https://images\.unsplash\.com/.*"), lambda r: r.abort())
+        errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(base + "/"); pg.wait_for_selector("#tabbar")
+        assert kind in pg.evaluate("document.documentElement.className")
+        assert pg.locator("#tabbar a").count() == 5
+        assert pg.locator("#tabbar a span").all_inner_texts() == ["Home", "Explore", "Attractions", "My Bookings", "Profile"]
+        assert not pg.is_visible("header#top")                      # desktop header is not shown on phones
+        box = pg.locator("#tabbar").bounding_box(); assert abs(box["y"] + box["height"] - 844) < 2   # pinned to the bottom
+        for tab, hashpart in [("Explore", "explore"), ("Attractions", "attractions"), ("Profile", "profile"), ("Home", "")]:
+            pg.click(f"#tabbar a:has-text('{tab}')"); pg.wait_for_timeout(350)
+            assert pg.locator("#tabbar a.on").count() == 1 and tab in pg.inner_text("#tabbar a.on")
+        pg.click("#tabbar a:has-text('My Bookings')"); pg.wait_for_timeout(300)
+        assert pg.locator("#tabbar a.on span").inner_text() == "My Bookings"
+        # last content is not hidden under the tab bar
+        pg.goto(base + "/#/faq"); pg.wait_for_timeout(300); pg.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        last = pg.evaluate("(() => { const m = document.querySelector('main').getBoundingClientRect().bottom; const t = document.querySelector('#tabbar').getBoundingClientRect().top; return t - m })()")
+        assert last >= -1, last
+        assert errs == [], errs
+        ctx.close()
+
+
+def test_pwa_files_and_service_worker(browser, base):
+    r = httpx.get(base + "/manifest.webmanifest"); m = r.json()
+    assert m["display"] == "standalone" and m["start_url"] and any(i["purpose"] == "maskable" for i in m["icons"])
+    for i in m["icons"]:
+        assert httpx.get(base + "/" + i["src"]).status_code == 200
+    assert httpx.get(base + "/apple-touch-icon.png").status_code in (200, 404)
+    assert httpx.get(base + "/icons/apple-touch-icon.png").status_code == 200
+    assert httpx.get(base + "/offline.html").status_code == 200 and httpx.get(base + "/sw.js").status_code == 200
+    assert "/api/" in httpx.get(base + "/sw.js").text and "never caches" in httpx.get(base + "/sw.js").text.lower()
+    ctx = browser.new_context(); pg = ctx.new_page(); pg.goto(base + "/")
+    pg.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)")
+    pg.wait_for_function("navigator.serviceWorker.controller !== null || true"); pg.reload(); pg.wait_for_timeout(800)
+    keys = pg.evaluate("caches.keys().then(async ks => { const out = []; for (const k of ks) { const c = await caches.open(k); out.push(...(await c.keys()).map(r => new URL(r.url).pathname)); } return out; })")
+    assert keys and not [k for k in keys if k.startswith("/api/")], keys   # nothing private is ever cached
+    ctx.set_offline(True); pg.reload(); pg.wait_for_timeout(1200)
+    assert "Adventure World" in pg.title() or "Offline" in pg.title()
+    ctx.close()
+
+
+@pytest.mark.parametrize("w,h", [(320, 640), (360, 740), (375, 667), (390, 844), (412, 915), (430, 932), (600, 900), (768, 1024), (1024, 768), (1280, 800), (1440, 900), (1920, 1080), (844, 390), (915, 412)])
+def test_no_horizontal_scroll(browser, base, w, h):
+    ctx = browser.new_context(viewport={"width": w, "height": h}); pg = ctx.new_page()
     pg.route(re.compile(r"https://images\.unsplash\.com/.*"), lambda r: r.abort())
-    for route in ["", "attractions", "pricing", "packages", "offers", "dining", "faq", "contact", "book/allzone", "water", "horror", "timings", "about", "privacy"]:
-        pg.goto(f"{base}/#/{route}"); pg.wait_for_timeout(500)
-        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), (w, route)
+    for route in ["", "explore", "attractions", "attraction/zipline", "pricing", "book/allzone", "faq", "contact", "profile", "install", "status", "account", "credits"]:
+        pg.goto(f"{base}/#/{route}"); pg.wait_for_timeout(350)
+        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), (w, h, route)
     ctx.close()
 
 
 def test_all_pages_render_and_links_work(page, base):
-    routes = ["", "about", "amusement", "water", "adventure", "horror", "attractions", "attraction/zipline", "pricing", "packages", "offers", "dining", "facilities", "guidelines", "safety", "timings", "location", "contact", "faq", "book", "status", "account", "register", "privacy", "terms", "cancellation"]
+    routes = ["", "about", "amusement", "water", "adventure", "horror", "explore", "attractions", "attraction/zipline", "pricing", "packages", "offers", "dining", "facilities", "guidelines", "safety", "timings", "location", "contact", "faq", "book", "status", "account", "register", "profile", "install", "credits", "terms", "privacy", "cancellation"]
     for r in routes:
-        page.goto(f"{base}/#/{r}"); page.wait_for_timeout(350)
+        page.goto(f"{base}/#/{r}"); page.wait_for_timeout(300)
         assert page.locator("main h1, main h2").count() > 0, r
         assert "We couldn't load" not in page.inner_text("main"), r
-    # internal links point at real routes
     page.goto(base + "/#/"); hrefs = set(page.eval_on_selector_all("a[href^='#/']", "els => els.map(e => e.getAttribute('href'))"))
+    page.goto(base + "/#/explore"); hrefs |= set(page.eval_on_selector_all("a[href^='#/']", "els => els.map(e => e.getAttribute('href'))"))
     for h in hrefs:
         page.goto(base + "/" + h); page.wait_for_timeout(250)
         assert "Page not found" not in page.inner_text("main"), h

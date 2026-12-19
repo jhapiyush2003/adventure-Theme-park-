@@ -1,10 +1,7 @@
-/* Booking, checkout, simulated payment gateway, result, confirmation, history, status */
+/* Booking (pay at park), confirmation and ticket, cancellation requests, status, history. There is no online payment. */
 (function () {
   'use strict';
   const { $, $$, esc, money, niceDate, niceTime, icon, option, line, table, photo, head } = AW;
-  const METHODS = [['UPI_DEMO', 'UPI Demo', 'fa-mobile-screen'], ['DEBIT_CARD_DEMO', 'Debit Card Demo', 'fa-credit-card'], ['CREDIT_CARD_DEMO', 'Credit Card Demo', 'fa-credit-card'], ['NET_BANKING_DEMO', 'Net Banking Demo', 'fa-building-columns'], ['WALLET_DEMO', 'Wallet Demo', 'fa-wallet']];
-  const OUTCOMES = [['SUCCESS', 'DEMO SUCCESS', 'Payment succeeds'], ['FAILED', 'DEMO FAILED', 'Payment fails, booking stays unpaid'], ['CANCELLED', 'DEMO CANCELLED', 'You cancel at the gateway']];
-  const DEMO_LINE = 'DEMO MODE — NO REAL MONEY WILL BE CHARGED.';
   const PHONE_RE = /^[6-9]\d{9}$/;
   const cleanPhone = v => { let p = String(v || '').replace(/[\s\-().]/g, '').replace(/^\+91/, ''); if (/^91[6-9]\d{9}$/.test(p)) p = p.slice(2); else if (/^0[6-9]\d{9}$/.test(p)) p = p.slice(1); return p; };
 
@@ -42,8 +39,8 @@
       <details class="card" ${Object.values(draft.food).some(Number) ? 'open' : ''}><summary>${stepTitle('03', 'Food court pre-order')}</summary><div class="grid g2" style="gap:0 28px">${food.map(x => qtyRow('food', x.slug, x.name, x.price)).join('')}</div></details>
       <details class="card"><summary>${stepTitle('04', 'Parking and rentals')}</summary><div class="grid g2" style="gap:0 28px">${c.extras.filter(e => e.kind === 'rentals').map(x => qtyRow('services', x.slug, x.name, x.price)).join('')}</div></details>
       <fieldset class="card"><legend>${stepTitle('05', 'Your details')}</legend><div class="grid g2">${textField('name', 'Full name', 'text', 'autocomplete="name" maxlength="60"')}${textField('email', 'Email', 'email', 'autocomplete="email" maxlength="120"')}${textField('phone', 'Mobile number', 'tel', 'inputmode="numeric" maxlength="16" autocomplete="tel-national"')}</div>
-      <p class="note" style="margin-top:16px">${AW.user ? 'This booking will be saved to your account.' : 'Booking as a guest. Keep your booking ID and mobile number to find the booking later, or <a href="#/register" style="text-decoration:underline">create an account</a>.'} Payment happens in the next steps, using a simulated gateway.</p></fieldset></div>
-      <aside class="card summary" id="summary" aria-live="polite"></aside></form><div class="mobilebar" id="mobileBar"><div><span class="small">Total (server calculated)</span><b id="barTotal">—</b></div><button type="button" class="btn" data-act="toSummary">Review</button></div>`;
+      <p class="note" style="margin-top:16px">${AW.user ? 'This booking will be saved to your account.' : 'Booking as a guest. Keep your booking ID and mobile number to find the booking later, or <a href="#/register" style="text-decoration:underline">create an account</a>.'} <b>No payment is taken online:</b> you pay at the park on the day of your visit.</p></fieldset></div>
+      <aside class="card summary" id="summary" aria-live="polite"></aside></form><div class="mobilebar" id="mobileBar"><div><span class="small">Total due at park</span><b id="barTotal">—</b></div><button type="button" class="btn" data-act="toSummary">Review</button></div>`;
     scheduleQuote(0); checkAvail();
   }
   function payload() {
@@ -61,11 +58,11 @@
     const box = $('#summary'); if (!box) return;
     $('#barTotal') && ($('#barTotal').textContent = q ? money(q.total) : '—');
     box.innerHTML = `<div class="top"><h3>Your booking</h3><span class="small">${draft.date ? niceDate(draft.date) + (q ? ' · ' + q.day_type + ' rate' : '') : 'No date yet'}</span></div><div class="inner">
-      ${q ? q.lines.map(l => line(`${esc(l.name)} × ${l.qty}`, money(l.amount))).join('') : ''}${q ? `<hr style="border:0;border-top:1px dashed var(--line);margin:8px 0">${line('Original price', money(q.gross))}${q.discounts.map(x => line(esc(x.label), money(-x.amount))).join('')}${line(`GST (${AW.cat.settings.tax_rate}%)`, money(q.tax))}<div class="row total"><span>Final payable</span><span id="total">${money(q.total)}</span></div>` : ''}
+      ${q ? q.lines.map(l => line(`${esc(l.name)} × ${l.qty}`, money(l.amount))).join('') : ''}${q ? `<hr style="border:0;border-top:1px dashed var(--line);margin:8px 0">${line('Original price', money(q.gross))}${q.discounts.map(x => line(esc(x.label), money(-x.amount))).join('')}${line(`GST (${AW.cat.settings.tax_rate}%)`, money(q.tax))}<div class="row total"><span>Total due at park</span><span id="total">${money(q.total)}</span></div>` : ''}
       ${problem ? `<p class="${/^Choose a visit date/.test(problem) ? 'small muted' : 'err'}" role="alert" style="margin:8px 0">${esc(problem)}</p>` : ''}
       <div class="actions" style="flex-wrap:nowrap;align-items:end;margin:12px 0 6px"><label class="field" style="flex:1">Coupon code<input id="coupon" value="${esc(draft.coupon)}" maxlength="20" placeholder="WELCOME10"></label><button type="button" class="btn dark" data-act="applyCoupon">Apply</button></div>
       <p class="${q && q.coupon_error ? 'err' : 'small'}">${esc(draft.coupon ? (q ? q.coupon_error || 'Coupon applied.' : '') : '')}</p><p class="err" id="bookError" role="alert"></p>
-      <button class="btn" style="width:100%" id="reserveBtn" ${submitting ? 'disabled' : ''}>Continue to checkout</button><p class="small muted" style="margin-top:10px">Prices are always recalculated by the server when you continue.</p></div>`;
+      <button class="btn" style="width:100%" id="reserveBtn" ${submitting ? 'disabled' : ''}>Confirm booking</button><p class="small muted" style="margin-top:10px">Pay at the park on your visit day. Prices are recalculated by the server when you confirm.</p></div>`;
   }
   async function checkAvail() {
     const el = $('#avail'); if (!el) return;
@@ -80,7 +77,7 @@
       root.addEventListener('input', onEdit); root.addEventListener('change', onEdit);
       root.addEventListener('submit', onSubmit);
     };
-    return `${head('Book', 'Book your day', 'Choose a date and tickets. Totals come from the server. Payment is simulated.')}<section class="wrap" style="padding-bottom:80px"><div class="demo-banner big" role="note">${DEMO_LINE}</div><div id="bookRoot"></div></section>`;
+    return `${head('Book', 'Book your day', 'Choose a date and tickets. Totals are calculated by our server. You pay at the park.')}<section class="wrap" style="padding-bottom:80px"><div id="bookRoot"></div></section>`;
   }, 'Book tickets');
   function onEdit(e) {
     const el = e.target;
@@ -110,7 +107,7 @@
       const r = await AW.api('/bookings', { method: 'POST', body: { ...payload(), name: draft.name.trim(), email: draft.email.trim(), phone, idempotency_key: draft.key } });
       AW.phones.set(r.booking.ref, phone);
       if (r.duplicate) AW.toast('You already have this booking. Opening it instead of creating a second one.');
-      submitting = false; AW.go('/checkout/' + r.booking.ref);
+      submitting = false; AW.go('/confirmation/' + r.booking.ref);
     } catch (ex) { submitting = false; $('#reserveBtn') && ($('#reserveBtn').disabled = false); err.textContent = ex.message; }
   }
 
@@ -125,113 +122,41 @@
   }
   const isPrompt = b => b && b.html;
 
-  const bookingSummary = b => `<div class="card"><h3>Booking ${esc(b.ref)} ${AW.pill(b.status)} <span class="pill demo">DEMO</span></h3>
-    <dl style="display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:14px 0;font-size:.9rem"><dt class="muted">Name</dt><dd><b>${esc(b.contact.name)}</b></dd><dt class="muted">Email</dt><dd>${esc(b.contact.email)}</dd><dt class="muted">Mobile</dt><dd>${esc(b.contact.phone)}</dd><dt class="muted">Visit date</dt><dd><b>${niceDate(b.visit_date)}</b></dd><dt class="muted">Ticket</dt><dd>${esc(b.product_name)}</dd><dt class="muted">Visitors</dt><dd>${b.guests}</dd></dl>
-    ${b.items.map(l => line(`${esc(l.name)} × ${l.qty}`, money(l.amount))).join('')}<hr style="border:0;border-top:1px dashed var(--line);margin:8px 0">${line('Subtotal', money(b.gross))}${b.discount ? line('Discounts' + (b.coupon_code ? ' (' + esc(b.coupon_code) + ')' : ''), money(-b.discount)) : ''}${line('GST', money(b.tax))}<div class="row total"><span>Final amount</span><span>${money(b.total)}</span></div></div>`;
-  const stateNote = b => b.status === 'CANCELLED' ? '<p class="note">This booking was cancelled.</p>' : b.status === 'EXPIRED' ? '<p class="note">This reservation expired. Please make a new booking.</p>' : '';
+  const STATUS_TEXT = { CONFIRMED: 'Confirmed', PENDING: 'Awaiting confirmation', CANCEL_REQUESTED: 'Cancellation requested', CANCELLED: 'Cancelled', CHECKED_IN: 'Visited' };
+  const statusPill = b => `<span class="pill ${esc(b.status)}">${esc(b.status_label || STATUS_TEXT[b.status] || b.status)}</span>`;
+  const bookingSummary = b => `<div class="card"><h3>Booking ${esc(b.ref)} ${statusPill(b)}</h3>
+    <dl class="kv"><dt>Name</dt><dd><b>${esc(b.contact.name)}</b></dd><dt>Email</dt><dd>${esc(b.contact.email)}</dd><dt>Mobile</dt><dd>${esc(b.contact.phone)}</dd><dt>Visit date</dt><dd><b>${niceDate(b.visit_date)}</b></dd><dt>Ticket</dt><dd>${esc(b.product_name)}</dd><dt>Visitors</dt><dd>${b.guests}</dd><dt>Booked on</dt><dd>${niceTime(b.created_at)}</dd></dl>
+    ${b.items.map(l => line(`${esc(l.name)} × ${l.qty}`, money(l.amount))).join('')}<hr class="dash">${line('Subtotal', money(b.gross))}${b.discount ? line('Discounts' + (b.coupon_code ? ' (' + esc(b.coupon_code) + ')' : ''), money(-b.discount)) : ''}${line('GST', money(b.tax))}<div class="row total"><span>Total due at park</span><span>${money(b.total)}</span></div>
+    <p class="small muted" style="margin-top:10px">${esc(b.payment_note)}</p></div>`;
+  const cancelNote = b => b.cancellation ? `<p class="note">${b.cancellation.status === 'PENDING' ? `<b>Cancellation requested.</b> The park team will review it.` : b.cancellation.status === 'REJECTED' ? `<b>Cancellation request declined.</b> ${esc(b.cancellation.note || '')}` : `<b>Cancellation approved.</b> ${esc(b.cancellation.note || '')}`}${b.cancellation.reason ? `<br><span class="small">Reason given: ${esc(b.cancellation.reason)}</span>` : ''}</p>` : '';
 
-  /* ---------- checkout ---------- */
-  AW.route('checkout', async ref => {
-    const b = await loadBooking(ref, 'checkout'); if (isPrompt(b)) { return b.html; }
-    if (b.payment_status === 'DEMO_PAID') { AW.go('/confirmation/' + ref); return ''; }
-    const open = b.status === 'PENDING_PAYMENT', cur = AW.store.get('method:' + ref) || 'UPI_DEMO';
-    AW.after = () => {
-      $$('input[name=method]').forEach(i => i.addEventListener('change', () => AW.store.set('method:' + ref, i.value)));
-    };
-    return `${head('Checkout', 'Review and pay', 'Check your booking, choose a demo payment method, then continue to the demo gateway.')}<section class="wrap pgsec"><div class="demo-banner big" role="note">${DEMO_LINE}</div>
-      <div class="bk"><div>${bookingSummary(b)}</div><div class="card summary"><div class="top"><h3>Payment method</h3><span class="small">Demo methods only</span></div><div class="inner">${stateNote(b)}
-        ${open ? `<fieldset class="methods" style="margin-bottom:16px"><legend class="sr">Demo payment method</legend>${METHODS.map(m => `<label class="method"><input type="radio" name="method" value="${m[0]}" ${m[0] === cur ? 'checked' : ''}>${icon(m[2])} ${m[1]}</label>`).join('')}</fieldset>
-        <div class="row total"><span>Final amount</span><span>${money(b.total)}</span></div><p class="small muted" style="margin:8px 0 14px">Places held until ${niceTime(b.hold_until)}.</p>
-        <button class="btn" style="width:100%" data-act="toPay" data-v="${esc(ref)}">Continue to demo payment</button>
-        ${b.can_cancel ? `<button class="btn ghost" style="width:100%;margin-top:10px" data-act="cancelBooking" data-v="${esc(ref)}">Cancel this booking</button>` : ''}` : `<a class="btn" href="#/status/${esc(ref)}">View booking</a>`}</div></div></div></section>`;
-  }, 'Checkout');
-  AW.acts.toPay = ref => AW.go('/payment/' + ref);
-  AW.acts.cancelBooking = async ref => {
-    if (!window.confirm('Cancel this booking? A demo-paid booking gets a demo refund record.')) return;
-    try { await AW.api(`/bookings/${ref}/cancel`, { method: 'POST', body: { phone: AW.phones.get(ref) || null, reason: 'Cancelled by customer' } }); AW.toast('Booking cancelled.'); AW.render(); }
-    catch (e) { AW.toast(e.message); }
-  };
+  /* old links from the previous version still work */
+  ['checkout', 'payment', 'result'].forEach(r => AW.route(r, ref => { AW.go('/confirmation/' + ref); return ''; }));
 
-  /* ---------- the simulated payment gateway ---------- */
-  AW.route('payment', async ref => {
-    const b = await loadBooking(ref, 'payment'); if (isPrompt(b)) return b.html;
-    if (b.payment_status === 'DEMO_PAID') { AW.go('/confirmation/' + ref); return ''; }
-    if (b.status !== 'PENDING_PAYMENT') return `${head('Payment', 'Payment unavailable', '')}<section class="wrap pgsec"><div class="card empty">${stateNote(b) || '<p>This booking cannot be paid.</p>'}<div class="actions"><a class="btn" href="#/book">New booking</a></div></div></section>`;
-    let method = AW.store.get('method:' + ref) || 'UPI_DEMO', scenario = 'SUCCESS';
-    const panel = () => ({
-      UPI_DEMO: `<label class="field">Demo UPI ID (fictional)<input id="upiId" value="demo.user@awdemo" maxlength="40" autocomplete="off" spellcheck="false"></label><p class="small muted">Only the fictional ID ending @awdemo is accepted. Never enter a real UPI ID.</p>`,
-      DEBIT_CARD_DEMO: cardPanel(), CREDIT_CARD_DEMO: cardPanel(),
-      NET_BANKING_DEMO: `<label class="field">Demo bank<select disabled><option>Adventure Demo Bank (fictional)</option></select></label><p class="small muted">No bank login is requested or exists.</p>`,
-      WALLET_DEMO: `<label class="field">Demo wallet<select disabled><option>AW Demo Wallet (fictional)</option></select></label><p class="small muted">No wallet account is connected.</p>`
-    })[method];
-    const cardPanel = () => `<div class="demofields"><label class="field">Demo card number<input disabled value="4242 4242 4242 4242" aria-describedby="cardnote"></label><label class="field">Expiry<input disabled value="12/30"></label><label class="field">CVV<input disabled value="•••"></label></div><p class="small muted" id="cardnote">Sample values for display only. This page has no real card fields and sends no card data anywhere.</p>`;
-    AW.after = () => {
-      const draw = () => { $('#methodPanel').innerHTML = panel(); };
-      $$('input[name=method]').forEach(i => i.addEventListener('change', () => { method = i.value; AW.store.set('method:' + ref, method); draw(); }));
-      $$('input[name=scenario]').forEach(i => i.addEventListener('change', () => { scenario = i.value; }));
-      draw();
-      $('#payNow').addEventListener('click', () => pay(ref, () => method, () => scenario, b));
-    };
-    return `${head('Demo gateway', 'Demo payment', '')}<section class="wrap pgsec"><div class="gateway"><div class="demo-banner big" role="note"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ${DEMO_LINE}</div>
-      <div class="card"><div class="hbk"><div><p class="eyebrow">Adventure World Demo Pay</p><h2 style="font-size:2.2rem">${money(b.total)}</h2><p class="small muted">Booking ${esc(b.ref)} · ${esc(b.contact.name)} · visit ${niceDate(b.visit_date)}</p></div><span class="pill demo">DEMO</span></div>
-      <h3 class="gap" style="font-size:1.3rem">1. Demo payment method</h3><fieldset class="methods"><legend class="sr">Demo payment method</legend>${METHODS.map(m => `<label class="method"><input type="radio" name="method" value="${m[0]}" ${m[0] === method ? 'checked' : ''}>${icon(m[2])} ${m[1]}</label>`).join('')}</fieldset><div id="methodPanel" style="margin-top:14px"></div>
-      <h3 class="gap" style="font-size:1.3rem">2. Choose the demo outcome to simulate</h3><fieldset class="methods"><legend class="sr">Demo outcome</legend>${OUTCOMES.map(o => `<label class="method"><input type="radio" name="scenario" value="${o[0]}" ${o[0] === 'SUCCESS' ? 'checked' : ''}><span>${o[1]}<br><span class="small muted" style="font-weight:500">${o[2]}</span></span></label>`).join('')}</fieldset>
-      <p class="err" id="payErr" role="alert" style="margin-top:12px"></p>
-      <button class="btn" id="payNow" style="width:100%;margin-top:18px;min-height:56px;font-size:.9rem">PAY NOW — DEMO PAYMENT</button>
-      <p class="small muted" style="margin-top:12px;text-align:center">The result is decided and recorded by the server. This page cannot change a booking's payment status.</p></div>
-      <p style="text-align:center;margin-top:14px"><a class="link" href="#/checkout/${esc(ref)}">← Back to checkout</a></p></div></section>`;
-  }, 'Demo payment');
-
-  let paying = false;
-  async function pay(ref, getMethod, getScenario, b) {
-    if (paying) return; paying = true; $('#payNow').disabled = true; $('#payErr').textContent = '';
-    const ov = document.createElement('div'); ov.className = 'processing'; ov.setAttribute('role', 'alert');
-    ov.innerHTML = `<div><div class="spinner"></div><h2 style="font-size:2rem">Processing demo payment…</h2><p id="procStep">Contacting the demo gateway</p><p class="small" style="margin-top:12px;color:var(--gold)">${DEMO_LINE}</p></div>`;
-    document.body.appendChild(ov);
-    const steps = ['Contacting the demo gateway', 'Verifying the demo method', 'Recording the demo result'];
-    let i = 0; const t = setInterval(() => { i = Math.min(i + 1, 2); const el = $('#procStep'); if (el) el.textContent = steps[i]; }, 800);
-    const wait = new Promise(r => setTimeout(r, 2400));
-    const m = getMethod(), body = { phone: AW.phones.get(ref) || null, method: m, scenario: getScenario() };
-    if (m === 'UPI_DEMO') body.demo_upi_id = ($('#upiId') || {}).value || 'demo.user@awdemo';
-    let res, error;
-    try { [res] = await Promise.all([AW.api(`/bookings/${ref}/pay`, { method: 'POST', body }), wait]); } catch (e) { error = e; await wait; }
-    clearInterval(t); ov.remove(); paying = false;
-    if (error) {
-      if (error.status === 409 || error.status === 410) { AW.toast(error.message); return AW.go('/status/' + ref); }
-      const b2 = $('#payNow'); if (b2) b2.disabled = false; const pe = $('#payErr'); if (pe) pe.textContent = error.message; return;
-    }
-    AW.go('/result/' + ref);
-  }
-
-  /* ---------- payment result ---------- */
-  AW.route('result', async ref => {
-    const b = await loadBooking(ref, 'result'); if (isPrompt(b)) return b.html;
-    const t = (b.transactions || [])[0]; if (!t) { AW.go('/checkout/' + ref); return ''; }
-    const ok = t.status === 'DEMO_SUCCESS', cancelled = t.status === 'DEMO_CANCELLED', refund = t.status === 'DEMO_REFUNDED';
-    const cls = ok ? 'ok' : cancelled ? 'warn' : 'bad', ic = ok ? 'fa-check' : cancelled ? 'fa-rotate-left' : 'fa-xmark';
-    return `${head('Demo payment', 'Payment result', '')}<section class="wrap pgsec"><div class="result card"><div class="demo-banner big">${DEMO_LINE}</div><div class="icon ${cls}">${icon(ic)}</div><h2 style="font-size:2.4rem">${esc(t.label)}</h2>
-      <p class="muted" style="margin:8px 0 18px">${ok ? 'Your demo booking is confirmed. No real money was charged.' : cancelled ? 'You cancelled at the demo gateway. Your booking is still unpaid.' : refund ? 'A demo refund was recorded.' : 'The demo payment failed. Your booking is still unpaid. You can retry.'}</p>
-      <div class="card" style="text-align:left;margin-bottom:18px;box-shadow:none">${line('Transaction ID', `<span class="txn">${esc(t.txn_id)}</span>`)}${line('Status', AW.pill(t.status))}${line('Method', esc(t.method))}${line('Amount', money(t.amount))}${line('Booking', esc(b.ref))}${line('Mode', '<b>DEMO</b>')}${line('Time', niceTime(t.created_at))}</div>
-      <div class="actions" style="justify-content:center">${ok ? `<a class="btn" href="#/confirmation/${esc(ref)}">View ticket</a>` : cancelled ? `<a class="btn" href="#/checkout/${esc(ref)}">Back to checkout</a><a class="btn ghost" style="color:var(--ink)" href="#/payment/${esc(ref)}">Try again</a>` : `<a class="btn" href="#/payment/${esc(ref)}">Retry payment</a><a class="btn ghost" style="color:var(--ink)" href="#/checkout/${esc(ref)}">Back to checkout</a>`}</div></div></section>`;
-  }, 'Payment result');
+  AW.acts.cancelBooking = ref => AW.sheet({
+    title: 'Request cancellation', text: 'The park team reviews every cancellation request. Your booking stays valid until it is approved.',
+    field: { label: 'Reason (optional)', max: 200 }, confirm: 'Send request', cancel: 'Keep booking',
+    onConfirm: async reason => { const b = await AW.api(`/bookings/${ref}/cancel`, { method: 'POST', body: { phone: AW.phones.get(ref) || null, reason } }); AW.toast(b.status === 'CANCELLED' ? 'Booking cancelled.' : 'Cancellation request sent.'); AW.render(); }
+  });
 
   /* ---------- confirmation / ticket ---------- */
   AW.route('confirmation', async ref => {
     const b = await loadBooking(ref, 'confirmation'); if (isPrompt(b)) return b.html;
-    if (b.payment_status === 'UNPAID') { AW.go('/checkout/' + ref); return ''; }
-    const t = b.ticket, valid = t && t.status === 'VALID' && b.status === 'CONFIRMED';
+    const t = b.ticket, valid = t && t.status === 'VALID' && (b.status === 'CONFIRMED' || b.status === 'CANCEL_REQUESTED');
     AW.after = () => {
       AW.cur = b;
+      if (!t || !$('#qr')) return;
       try { if (!window.QRCode) throw 0; new QRCode($('#qr'), { text: t.code, width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M }); $$('#qr img').forEach(i => i.alt = ''); $('#qr').setAttribute('role', 'img'); $('#qr').setAttribute('aria-label', 'QR code for ticket ' + t.code); }
       catch (e) { $('#qr').textContent = `QR unavailable. Show ticket code ${t.code} at the gate.`; }
     };
-    const rows = [['Booking ID', b.ref], ['Ticket ID', t ? t.code : '—'], ['Name', b.contact.name], ['Visit date', niceDate(b.visit_date)], ['Ticket', b.product_name], ['Visitors', `${b.guests}${b.adults || b.children ? ` (${b.adults} adult, ${b.children} child)` : ''}`], ['Booking status', b.status.replace(/_/g, ' ')], ['Payment', `${b.payment_status.replace(/_/g, ' ')} · ${b.payment_method}`]];
-    const txn = (b.transactions || []).find(x => x.status === 'DEMO_SUCCESS');
-    return `<section class="pagehead" style="padding:130px 0 10px;margin:0"><div class="wrap"></div></section><section class="wrap pgsec" style="padding-top:20px"><h2 class="noprint" style="text-align:center;margin-bottom:6px">${b.status === 'CANCELLED' ? 'Booking cancelled' : b.status === 'CHECKED_IN' ? 'Checked in' : 'Booking confirmed!'}</h2><p class="noprint muted" style="text-align:center;margin-bottom:18px">${DEMO_LINE} This is a demo ticket.</p>
-      <div class="card ticket"><span class="demo-tag">DEMO BOOKING — NOT A REAL TICKET · SIMULATED PAYMENT</span><div class="band"><h3>ADVENTURE WORLD <span class="pill demo">DEMO</span></h3><span>${valid ? 'One Destination. Endless Adventures.' : 'NOT VALID FOR ENTRY'}</span></div>
-      <div class="inner"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div id="qr"></div></div>
-      <div style="padding:0 26px 22px">${b.items.map(l => line(`${esc(l.name)} × ${l.qty}`, money(l.amount))).join('')}<hr style="margin:8px 0;border:0;border-top:1px dashed var(--line)">${line('Subtotal', money(b.gross))}${b.discount ? line('Discounts', money(-b.discount)) : ''}${line('GST', money(b.tax))}<div class="row total"><span>Total (demo)</span><span>${money(b.total)}</span></div>${txn ? `<p class="small muted" style="margin-top:8px">Receipt · ${esc(txn.txn_id)} · ${esc(txn.method)} · ${niceTime(txn.created_at)} · DEMO_SUCCESS</p>` : ''}</div></div>
-      <div class="actions noprint" style="justify-content:center;margin-top:18px"><button class="btn" data-act="print">${icon('fa-print')} Print ticket</button><button class="btn dark" data-act="pdf">${icon('fa-file-pdf')} Download PDF</button>${b.can_cancel ? `<button class="btn ghost" style="color:var(--ink)" data-act="cancelBooking" data-v="${esc(ref)}">Cancel booking</button>` : ''}<a class="btn ghost" style="color:var(--ink)" href="#/">Home</a></div></section>`;
+    const title = { CONFIRMED: 'Booking confirmed', PENDING: 'Booking received', CANCEL_REQUESTED: 'Cancellation requested', CANCELLED: 'Booking cancelled', CHECKED_IN: 'Visit recorded' }[b.status] || 'Your booking';
+    const rows = [['Booking ID', b.ref], ['Ticket ID', t ? t.code : 'Issued once confirmed'], ['Name', b.contact.name], ['Visit date', niceDate(b.visit_date)], ['Ticket', b.product_name], ['Visitors', `${b.guests}${b.adults || b.children ? ` (${b.adults} adult, ${b.children} child)` : ''}`], ['Status', b.status_label], ['Amount due at park', money(b.total)]];
+    return `<section class="pagehead slim"><div class="wrap"><p class="eyebrow">Your booking</p><h1>${title}</h1></div></section><section class="wrap pgsec" style="padding-top:20px">
+      <p class="noprint muted" style="text-align:center;margin-bottom:18px;max-width:60ch;margin-inline:auto">${esc(b.payment_note)} Show the QR code at the gate.</p>${cancelNote(b) ? `<div style="max-width:720px;margin:0 auto 16px">${cancelNote(b)}</div>` : ''}
+      <div class="card ticket"><div class="band"><h3>ADVENTURE WORLD</h3><span>${valid ? 'ADMIT ' + b.guests + (b.guests > 1 ? ' VISITORS' : ' VISITOR') : t ? 'NOT VALID FOR ENTRY' : 'TICKET ISSUED ONCE CONFIRMED'}</span></div>
+      <div class="inner"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${t ? '<div id="qr"></div>' : ''}</div>
+      <div style="padding:0 26px 22px">${b.items.map(l => line(`${esc(l.name)} × ${l.qty}`, money(l.amount))).join('')}<hr class="dash">${line('Subtotal', money(b.gross))}${b.discount ? line('Discounts', money(-b.discount)) : ''}${line('GST', money(b.tax))}<div class="row total"><span>Total due at park</span><span>${money(b.total)}</span></div><p class="small muted" style="margin-top:8px">Payable at the park on the day of your visit. This ticket is not a receipt.</p></div></div>
+      <div class="actions noprint" style="justify-content:center;margin-top:18px">${t ? `<button class="btn" data-act="print">${icon('fa-print')} Print ticket</button><button class="btn dark" data-act="pdf">${icon('fa-file-pdf')} Download PDF</button>` : ''}${b.can_cancel ? `<button class="btn ghost" data-act="cancelBooking" data-v="${esc(ref)}">Request cancellation</button>` : ''}<a class="btn ghost" href="#/history">My bookings</a></div></section>`;
   }, 'Booking confirmation');
 
   AW.acts.pdf = () => {
@@ -239,14 +164,14 @@
     const fallback = why => { AW.toast(`${why} Opening Print: choose "Save as PDF".`); setTimeout(() => window.print(), 700); };
     if (!(window.jspdf && window.jspdf.jsPDF)) return fallback('The PDF tool did not load.');
     try {
-      const rows = [['Booking ID', b.ref], ['Ticket ID', b.ticket ? b.ticket.code : ''], ['Name', b.contact.name], ['Visit date', niceDate(b.visit_date)], ['Ticket', b.product_name], ['Visitors', String(b.guests)], ['Status', b.status], ['Payment', b.payment_status + ' (' + b.payment_method + ')']]
-        .concat(b.items.map(l => [`${l.name} × ${l.qty}`, money(l.amount)]), [['Subtotal', money(b.gross)], ['Discounts', money(-b.discount)], ['GST', money(b.tax)], ['Total (demo)', money(b.total)]]);
+      const rows = [['Booking ID', b.ref], ['Ticket ID', b.ticket ? b.ticket.code : ''], ['Name', b.contact.name], ['Visit date', niceDate(b.visit_date)], ['Ticket', b.product_name], ['Visitors', String(b.guests)], ['Status', b.status_label], ['Payment', 'Pay at park']]
+        .concat(b.items.map(l => [`${l.name} × ${l.qty}`, money(l.amount)]), [['Subtotal', money(b.gross)], ['Discounts', money(-b.discount)], ['GST', money(b.tax)], ['Total due at park', money(b.total)]]);
       const cv = document.createElement('canvas'); cv.width = 1240; cv.height = Math.max(1754, 820 + rows.length * 44); const x = cv.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, 1240, cv.height); x.fillStyle = '#0a1019'; x.fillRect(0, 0, 1240, 190);
-      x.fillStyle = '#fff'; x.font = '800 56px sans-serif'; x.fillText('ADVENTURE WORLD', 70, 95); x.font = '26px sans-serif'; x.fillText('DEMO TICKET AND RECEIPT — NOT A REAL TRANSACTION', 70, 150);
+      x.fillStyle = '#fff'; x.font = '800 56px sans-serif'; x.fillText('ADVENTURE WORLD', 70, 95); x.font = '26px sans-serif'; x.fillText('ENTRY TICKET · PAYABLE AT THE PARK', 70, 150);
       x.fillStyle = '#0a1019'; let y = 260; rows.forEach(([k, v]) => { x.font = '26px sans-serif'; x.fillText(k, 70, y, 560); x.font = '700 26px sans-serif'; x.fillText(String(v), 650, y, 520); y += 44; });
       const qr = $('#qr canvas'); if (qr && qr.width) x.drawImage(qr, 440, y + 20, 360, 360); else { x.font = '700 28px sans-serif'; x.fillText('Ticket code: ' + (b.ticket ? b.ticket.code : b.ref), 70, y + 60); }
-      x.font = '700 24px sans-serif'; x.fillStyle = '#7a560c'; x.fillText('DEMO MODE — NO REAL MONEY WAS CHARGED.', 70, y + 430);
+      x.font = '700 24px sans-serif'; x.fillStyle = '#7a560c'; x.fillText('No payment has been taken online. Pay at the park.', 70, y + 430);
       const { jsPDF } = window.jspdf, h = cv.height * 210 / 1240, pdf = new jsPDF({ unit: 'mm', format: [210, h] });
       pdf.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, 210, h); pdf.save(`AdventureWorld-${b.ref}.pdf`); AW.toast('PDF downloaded.');
     } catch (e) { console.error(e); fallback('The PDF could not be created.'); }
@@ -263,15 +188,16 @@
       return `${head('Booking', 'Check booking status', 'Enter your booking ID and mobile number.')}<section class="wrap pgsec"><form class="card grid" id="findForm" style="max-width:440px;margin:auto;gap:14px"><label class="field">Booking ID<input name="ref" required maxlength="20" placeholder="AW261217-XXXXX"></label><label class="field">Mobile number<input name="phone" inputmode="numeric" required maxlength="16" autocomplete="tel"></label><p class="err" id="findErr" role="alert"></p><button class="btn">Check status</button></form></section>`;
     }
     const b = await loadBooking(ref, 'status'); if (isPrompt(b)) return b.html;
-    return `${head('Booking', 'Booking status', '')}<section class="wrap pgsec"><div class="grid g2" style="align-items:start">${bookingSummary(b)}<div class="card"><h3>Status</h3>${line('Booking', AW.pill(b.status))}${line('Payment', AW.pill(b.payment_status))}${b.ticket ? line('Ticket', AW.pill(b.ticket.status)) : ''}
-      <h3 class="gap" style="font-size:1.2rem">Demo transactions</h3>${table(['ID', 'Status', 'Amount'], (b.transactions || []).map(t => [esc(t.txn_id), AW.pill(t.status), money(t.amount)]))}
-      <div class="actions" style="margin-top:16px">${b.payment_status === 'DEMO_PAID' ? `<a class="btn" href="#/confirmation/${esc(ref)}">View ticket</a>` : b.status === 'PENDING_PAYMENT' ? `<a class="btn" href="#/checkout/${esc(ref)}">Complete payment</a>` : ''}${b.can_cancel ? `<button class="btn ghost" style="color:var(--ink)" data-act="cancelBooking" data-v="${esc(ref)}">Cancel booking</button>` : ''}</div></div></div></section>`;
+    return `${head('Booking', 'Booking status', '')}<section class="wrap pgsec"><div class="grid g2" style="align-items:start">${bookingSummary(b)}<div class="card"><h3>Status</h3>${line('Booking', statusPill(b))}${line('Payment', '<b>Due at park</b>')}${b.ticket ? line('Ticket', AW.pill(b.ticket.status)) : ''}${cancelNote(b)}
+      <div class="actions" style="margin-top:16px">${b.ticket ? `<a class="btn" href="#/confirmation/${esc(ref)}">View ticket</a>` : ''}${b.can_cancel ? `<button class="btn ghost" data-act="cancelBooking" data-v="${esc(ref)}">Request cancellation</button>` : ''}</div></div></div></section>`;
   }, 'Booking status');
 
+  const bookingCard = b => `<a class="bcard" href="#/${b.ticket ? 'confirmation' : 'status'}/${esc(b.ref)}"><div><b>${esc(b.product_name)}</b><span class="small muted">${niceDate(b.visit_date)} · ${b.guests} visitor${b.guests > 1 ? 's' : ''}</span><span class="small muted">${esc(b.ref)}</span></div><div class="end">${statusPill(b)}<b>${money(b.total)}</b><span class="small muted">due at park</span></div></a>`;
+  AW.bookingCard = bookingCard;
   AW.route('history', async () => {
     if (!AW.user) { AW.go('/account'); return ''; }
     const list = await AW.api('/me/bookings');
-    return `${head('Account', 'My bookings', AW.user.name + ' · ' + AW.user.email)}<section class="wrap pgsec"><div class="actions" style="margin-bottom:18px"><a class="btn" href="#/book">New booking</a><button class="btn ghost" style="color:var(--ink)" data-act="logout">Log out</button></div>
-      ${list.length ? table(['Booking', 'Visit', 'Ticket', 'Total (demo)', 'Booking', 'Payment', ''], list.map(b => [esc(b.ref), niceDate(b.visit_date), esc(b.product_name), money(b.total), AW.pill(b.status), AW.pill(b.payment_status), `<a class="btn sm" href="#/${b.payment_status === 'DEMO_PAID' ? 'confirmation' : b.status === 'PENDING_PAYMENT' ? 'checkout' : 'status'}/${esc(b.ref)}">${b.payment_status === 'DEMO_PAID' ? 'Ticket' : b.status === 'PENDING_PAYMENT' ? 'Pay' : 'View'}</a>`])) : '<div class="card empty"><p>You have no bookings yet.</p><div class="actions"><a class="btn" href="#/book">Book tickets</a></div></div>'}</section>`;
+    return `${head('Account', 'My bookings', AW.user.name + ' · ' + AW.user.email)}<section class="wrap pgsec"><div class="actions" style="margin-bottom:18px"><a class="btn" href="#/book">New booking</a><a class="btn ghost" href="#/profile">Profile</a></div>
+      ${list.length ? `<div class="blist">${list.map(bookingCard).join('')}</div>` : '<div class="card empty"><p>You have no bookings yet.</p><div class="actions"><a class="btn" href="#/book">Book tickets</a></div></div>'}</section>`;
   }, 'My bookings');
 })();

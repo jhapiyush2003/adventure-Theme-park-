@@ -15,7 +15,7 @@ STREAMS = ["amusement", "water", "adventure", "horror", "food", "activities", "r
 MAX_ADVANCE_DAYS = 90
 DEFAULT_SETTINGS = {
     "tax_rate": 18, "capacity": 1500, "weekend_pct": 15, "holiday_pct": 25, "student_pct": 15,
-    "group1_size": 10, "group1_pct": 10, "group2_size": 25, "group2_pct": 15, "hold_hours": 48,
+    "group1_size": 10, "group1_pct": 10, "group2_size": 25, "group2_pct": 15, "auto_confirm": True,
     "cancel_before_days": 1, "holidays": [],
 }
 
@@ -114,19 +114,9 @@ def capacity_for(db: Session, cat: Catalog, d: date) -> int:
 
 
 def seats_used(db: Session, d: date, ignore_id=None) -> int:
-    from datetime import datetime
-    from .config import now_utc
-    hold = load_settings(db)["hold_hours"]
-    cutoff = now_utc() - timedelta(hours=hold)
+    """Places already taken on a date. Cancelled bookings free their places; a pending cancellation request still holds them."""
     q = db.query(Booking).filter(Booking.visit_date == d, Booking.status != "CANCELLED")
-    total = 0
-    for b in q.all():
-        if ignore_id and b.id == ignore_id:
-            continue
-        if b.status == "PENDING_PAYMENT" and b.created_at < cutoff:
-            continue  # expired holds free their places
-        total += b.guests
-    return total
+    return sum(b.guests for b in q.all() if not (ignore_id and b.id == ignore_id))
 
 
 def _whole(v, name, lo, hi):

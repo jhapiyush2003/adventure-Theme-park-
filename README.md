@@ -1,65 +1,57 @@
 # Adventure World — One Destination. Endless Adventures.
 
-A complete **full-stack demo theme-park platform** (fictional park, Delhi NCR): public website, booking engine, **simulated payment gateway**, QR tickets, customer accounts and a protected staff portal.
+A full-stack **portfolio project**: a premium, cinematic theme-park website and booking platform for a **fictional** Delhi NCR park. One codebase delivers three experiences: a desktop site, an Android app-like mobile web app, and an iOS app-like mobile web app (installable PWA).
 
-> **DEMO ONLY.** No real money, cards, UPI or bank details are ever used. Every payment is a simulation, every ticket is a demo ticket, and every "revenue" figure in the admin portal is labelled **SIMULATED TRANSACTION VALUE — NOT ACTUAL REVENUE**.
+> **Honest scope.** The park is fictional. Photographs are licensed stock images used as *reference imagery* and are not the park's real facilities. **There is no online payment**: bookings reserve a date and are **paid at the park**. No card, UPI or bank details are ever requested or stored. No safety certifications or business registrations are claimed.
 
-Total budget: **₹0**. Everything runs on free / open-source tools and free tiers (see [docs/DEPLOY.md](docs/DEPLOY.md)).
+## Features
+- **Public site** – cinematic home, four ticketed zones plus Family Entertainment and Food & Dining, 32 attractions in 7 categories (Roller Coasters, Water Rides, Family Rides, Extreme Adventure, Indoor Attractions, Horror Experiences, Children's Attractions) with search, filters (category/zone/thrill), sorting, detail pages with gallery, specs (height, age, duration, location, accessibility, guidelines) and related rides.
+- **Bookings** – date, ticket or package, visitors, extras, coupon. Price is **recomputed on the server**. Result: booking ID + QR ticket (`AWT-…`, QR holds only the ticket code), print/PDF.
+- **Accounts** – register, login, profile (rename, change password), booking history, cancellation requests, logout.
+- **Cancellation** – customers *request* cancellation until the cut-off; staff approve or reject; approved cancellations free the capacity.
+- **Admin portal** (`/admin.html`) – dashboard from real records (total / confirmed / pending / cancelled / upcoming, "recorded booking value – payable at the park, not collected online"), booking management (confirm, cancel, check-in by QR/ticket ID), attraction and zone CRUD, ticket prices, packages, capacity, hours, coupons, customers, daily/monthly/ticket analytics, CSV export, activity log. Role-based (staff < manager < super admin), enforced server-side.
+- **Mobile app experience** (≤820 px) – app header, fixed 5-tab bottom bar (Home, Explore, Attractions, My Bookings, Profile), bottom sheets, safe-area insets, iOS (blur bar) and Android (pill indicator) variants, landscape support.
+- **PWA** – manifest, icons (incl. maskable + Apple touch icon), service worker caching only the app shell (never `/api/` or admin), offline fallback page, in-app install guide for iOS and Android.
 
-## What is inside
+## Stack
+| Part | Technology |
+|---|---|
+| Frontend | Vanilla HTML/CSS/JS single-page app (hash router), no build step — `public/` |
+| API | Python 3.12+, FastAPI — `backend/app/` (Vercel entry `api/index.py`) |
+| Database | SQLAlchemy 2; PostgreSQL in production, SQLite locally |
+| Hosting | Vercel (site, and API function by default) · Render (optional API + Postgres, `render.yaml`) |
+| Tests | pytest (API, 56) · Playwright (browser/mobile/PWA, 25) |
 
-| Part | Technology | Where |
-|---|---|---|
-| Website (27 pages) + staff portal | Plain HTML / CSS / JavaScript, no build step | `public/` |
-| API | Python 3.12+, FastAPI | `backend/app/`, `api/index.py` |
-| Database | SQLAlchemy 2. **PostgreSQL (Neon free)** in production, **SQLite** locally | `backend/app/models.py` |
-| Hosting | **Vercel** (site + API in one project) | `vercel.json` |
-| Tests | pytest (API), Playwright (browser) | `tests/` |
-
-## Run it on your computer (5 minutes)
-
+## Run locally
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate      Mac/Linux: source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-
-cp .env.example .env        # Windows: copy .env.example .env   — then edit .env (see below)
-```
-Set these in your terminal (or load `.env` with your tool of choice). Choose **your own** admin password:
-
-```bash
-# Mac/Linux                                   # Windows PowerShell
-export ADMIN_USERNAME=owner                   # $env:ADMIN_USERNAME="owner"
-export ADMIN_PASSWORD='choose-a-strong-1'     # $env:ADMIN_PASSWORD="choose-a-strong-1"
+export ADMIN_USERNAME=owner ADMIN_PASSWORD='choose-a-strong-1'
 export SECRET_KEY=$(python -c "import secrets;print(secrets.token_hex(32))")
 uvicorn backend.app.main:app --reload
 ```
-Open http://127.0.0.1:8000 (site), http://127.0.0.1:8000/admin.html (staff portal), http://127.0.0.1:8000/api/docs (API docs).
-Locally the data lives in `data/dev.db` (SQLite). Optional sample data for the charts: `python scripts/seed_demo_bookings.py`.
+Site http://127.0.0.1:8000 · admin http://127.0.0.1:8000/admin.html · API docs http://127.0.0.1:8000/api/docs. Data lives in `data/dev.db` (SQLite) unless `DATABASE_URL` is set. There is no default admin password.
 
-## The booking journey
+## Environment variables
+`SECRET_KEY` (required in production) · `DATABASE_URL` (PostgreSQL URL; pasted snippets like `DATABASE_URL="…"` are cleaned) · `ADMIN_USERNAME`, `ADMIN_PASSWORD` (first admin, only used while no admin exists) · `ALLOWED_ORIGINS` (Render API: site origins allowed to POST) · `SERVE_STATIC=0` (Render API: don't serve `public/`) · `APP_ENV=production` · `SESSION_HOURS`. See `.env.example`. Never commit secrets.
 
-1. **Book** — pick date, ticket/package, visitors, extras, coupon. The browser shows a price, but the **server recomputes everything** (`backend/app/pricing.py`); a tampered total is ignored.
-2. **Checkout** — booking ID, customer details, full breakdown (subtotal, discounts, GST, final amount), choose a demo method.
-3. **Demo gateway** — banner *DEMO MODE — NO REAL MONEY WILL BE CHARGED.*, methods (UPI, Debit Card, Credit Card, Net Banking, Wallet — all "Demo"), a processing animation, and the button **PAY NOW — DEMO PAYMENT**. You pick the test outcome the way a developer picks a test card: `DEMO SUCCESS`, `DEMO FAILED` or `DEMO CANCELLED`.
-4. **Result** — decided and stored by the **server**: transaction ID like `DEMO-TXN-AW-2026-000001`, status `DEMO_SUCCESS` / `DEMO_FAILED` / `DEMO_CANCELLED`. Success → booking `DEMO_PAID`, QR ticket and receipt. Failed → unpaid, retry. Cancelled → back to checkout.
-5. **Ticket** — QR contains **only a random ticket ID**; print or download a PDF. Customers can view history (logged in), check status (booking ID + mobile) and cancel eligible bookings (demo refund record).
-6. **Staff** — scan/enter the ticket ID; the server validates and blocks duplicate check-ins.
+## Deployment & migration
+See [docs/DEPLOY.md](docs/DEPLOY.md): Vercel + Neon (current), Vercel + Render (`render.yaml`), and the **Neon → Render PostgreSQL migration** with `scripts/db_tools.py` (backup → dry-run → migrate → verify, source never modified) plus rollback.
+**Render free-tier limits (verify before relying on them):** the free Postgres is deleted after 30 days and the free web service sleeps after 15 minutes idle. For a lasting portfolio, keep Neon (set `DATABASE_URL` on Render to it) or use a paid Render database.
 
-What the payment simulation will **never** do: contact a bank/UPI/card network, accept or store card numbers, CVVs or real UPI IDs (the demo UPI field accepts only IDs ending `@awdemo`), or let browser JavaScript/storage change a payment status.
+## API (prefix `/api`)
+Public: `GET /health, /catalog, /availability`, `POST /quote, /contact, /bookings`, `GET /bookings/lookup`, `GET /bookings/{ref}`, `POST /bookings/{ref}/cancel` (request).
+Customer: `POST /auth/register|login|logout|password`, `GET|PATCH /auth/me`, `GET /me/bookings`.
+Admin (`/api/admin/…`, cookie session + role): `login, logout, me, dashboard, bookings (+/{ref}/confirm|cancel), cancellations (+/{id}/decide), checkin, attractions (CRUD), zones (PUT/DELETE), tickets/pricing, packages, extras, coupons, capacity, hours, settings, customers, messages, accounts, logs, reports/{kind}.csv`. Interactive docs at `/api/docs`.
 
 ## Security summary
+scrypt password hashing · signed `HttpOnly` `SameSite=Lax` (`Secure` in production) cookies · separate customer/admin sessions · server-side role checks and ownership checks on bookings · server-side validation, unknown fields rejected · DB-backed rate limits (login, booking, check-in) · Origin check against cross-site POSTs · no secrets in the repo · CSV export neutralises formulas · security headers in `vercel.json`. Not independently audited.
 
-Passwords hashed with scrypt (salted) · signed, `HttpOnly`, `SameSite=Lax`, `Secure`-in-production session cookies · separate customer and admin sessions · role-based admin access (staff / manager / super admin) · server-side validation of every number, date, coupon and extra (unknown fields are rejected) · DB-backed rate limits on login, booking, payment and check-in · Origin check against cross-site POSTs · no secrets in the repo (`.env` ignored; admin password comes from environment variables, there is **no default password**) · activity log never stores passwords · CSV export neutralises spreadsheet formulas.
-Known limits are listed in [docs/CHECKLIST.md](docs/CHECKLIST.md).
+## Tests
+`pytest tests/test_api.py` and `pytest tests/e2e` (Playwright; covers 14 viewports from 320 to 1920 px with no horizontal scroll, iOS/Android shells, PWA files, offline, booking/cancel/admin flows). API tests also run on PostgreSQL via `TEST_DATABASE_URL`. See [docs/TESTING.md](docs/TESTING.md).
 
 ## Documentation
+[DEPLOY](docs/DEPLOY.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [TESTING](docs/TESTING.md) · [CHECKLIST](docs/CHECKLIST.md)
 
-- [docs/DEPLOY.md](docs/DEPLOY.md) — beginner steps: GitHub → Neon → Vercel → first admin → smoke test
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how frontend, backend, database and payment simulation fit together; tables; API list
-- [docs/TESTING.md](docs/TESTING.md) — what is tested and how to run it
-- [docs/CHECKLIST.md](docs/CHECKLIST.md) — completed / pending / blocked
-
-## Photos and licences
-
-Pages fall back gracefully if a photo is missing. Put your own licensed photos in `public/assets/photos/` (see the README there). Unsplash photos listed in the database are loaded from Unsplash only as a fallback. Fonts (Barlow Condensed, Manrope: SIL OFL), Font Awesome Free (CC BY 4.0 icons / OFL fonts), Chart.js (MIT), QRCode.js (MIT) and jsPDF (MIT) are bundled in `public/vendor/`.
+## Photos & licences
+Photos come from Unsplash/Pexels under their licences and are credited in the in-app **Photo credits** page; a branded line-art fallback shows if an image fails. Fonts (Barlow Condensed, Manrope: OFL), Font Awesome Free, Chart.js, QRCode.js, jsPDF (MIT) are bundled in `public/vendor/`. Screenshots are not included yet.

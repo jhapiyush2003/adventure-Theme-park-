@@ -7,45 +7,17 @@
   AW.head = head;
   const zoneProduct = z => AW.product(z);
 
+  const thrill = a => `<span class="thrill" role="img" aria-label="Thrill level ${a.thrill} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= a.thrill ? 'on' : ''}"></i>`).join('')}</span>`;
+  const THRILL_NAME = ['', 'Gentle', 'Easy', 'Moderate', 'Intense', 'Extreme'];
+  AW.thrill = thrill; AW.THRILL_NAME = THRILL_NAME;
   function actCard(a) {
     const open = a.status === 'Open';
-    return `<article class="act" style="--c:var(--${a.zone})">${photo(AW.attrPhoto(a), a.name, '', a.difficulty ? `<span class="tag">${esc(a.difficulty)}</span>` : '')}<div class="body">
-      <div class="hbk"><h3><a href="#/attraction/${esc(a.slug)}">${esc(a.name)}</a></h3>${AW.pill(a.status)}</div><p class="small muted">${esc(a.description)}</p>
-      <ul class="facts"><li><span>Age</span>${esc(a.age)}</li><li><span>Height</span>${esc(a.height)}</li><li><span>Duration</span>${esc(a.duration)}</li><li><span>${a.group_size ? 'Group' : 'Ticket'}</span>${a.group_size ? 'Up to ' + a.group_size : a.included ? 'In zone ticket' : 'Extra charge'}</li></ul>
-      <p class="safety">${esc(a.safety)}</p>
-      <div class="buy"><div><span class="price">${money(a.price)}</span><br><span class="small muted">${a.group_size ? `per person · ${money(a.group_price)} per group` : a.included ? 'single ride · free with zone ticket' : 'per person'}</span></div>
-      <a class="btn sm ${open ? '' : 'dark'}" href="#/${open ? 'book/' + a.zone : 'attraction/' + esc(a.slug)}">${open ? 'Book' : 'Details'}</a></div></div></article>`;
+    return `<article class="act" style="--c:var(--${a.zone})"><a class="media" href="#/attraction/${esc(a.slug)}" aria-label="${esc(a.name)}">${photo(AW.attrPhoto(a), a.name, '', `<span class="tag">${esc(a.category || AW.zoneName(a.zone))}</span>`)}</a><div class="body">
+      <div class="hbk"><h3><a href="#/attraction/${esc(a.slug)}">${esc(a.name)}</a></h3>${open ? '' : AW.pill(a.status)}</div>
+      <div class="meta">${thrill(a)}<span class="small">${THRILL_NAME[a.thrill]}</span><span class="small muted">· ${esc(a.duration)}</span></div><p class="small muted clamp">${esc(a.description)}</p>
+      <div class="buy"><div><span class="price">${money(a.price)}</span> <span class="small muted">${a.group_size ? 'per person' : a.included ? 'free with zone ticket' : 'per person'}</span></div><a class="btn sm ghost" href="#/attraction/${esc(a.slug)}">Details</a></div></div></article>`;
   }
-
-  /* ---------- home ---------- */
-  AW.route('home', () => {
-    const c = AW.cat, live = c.products.filter(p => !p.people), tickets = c.products;
-    const popular = ['roller-coaster', 'wave-pool', 'zipline', 'mystery-escape-room'].map(s => c.attractions.find(a => a.slug === s)).filter(Boolean);
-    const from = Math.min(...c.products.filter(p => !p.people).map(p => p.adult));
-    AW.after = () => {
-      const slides = $('#slides'); if (!slides) return;
-      slides.innerHTML = AW.HERO.map(id => `<div class="slide"><img src="${AW.unsplash(id, 1900)}" alt="" onerror="this.remove()"></div>`).join('');
-      let n = 0; const show = i => { n = i; $$('.slide').forEach((el, k) => el.classList.toggle('on', k === i)); $$('#dots button').forEach((el, k) => el.classList.toggle('on', k === i)); };
-      $('#dots').innerHTML = AW.HERO.map((_, i) => `<button data-act="slide" data-v="${i}" aria-label="Photo ${i + 1}"></button>`).join('');
-      AW.acts.slide = v => show(+v); show(0);
-      clearInterval(AW.heroTimer);
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) AW.heroTimer = setInterval(() => { if (!$('#slides')) return clearInterval(AW.heroTimer); show((n + 1) % AW.HERO.length); }, 6500);
-      $('#quickGo').addEventListener('click', () => { const d = $('#quickDate').value, t = $('#quickTicket').value; AW.store.set('quick', { date: d, product: t }); AW.go('/book'); });
-      $('#quickDate').min = c.today;
-    };
-    return `<section class="hero"><div id="slides"></div><div class="wrap"><p class="eyebrow">Delhi NCR · Four zones · One ticket</p><h1><span>One destination.</span><span style="color:var(--gold)">Endless adventures.</span></h1>
-      <p>Coasters, waves, zip lines and haunted corridors. Pick your zone, or take them all in a single day. This is a demo park: payments are simulated.</p>
-      <div class="actions"><a class="btn" href="#/book">Book tickets</a><a class="btn ghost" href="#/attractions">Explore attractions</a></div><div class="dots" id="dots"></div>
-      <div class="quick"><label class="field">Visit date<input type="date" id="quickDate" min="${c.today}"></label><label class="field">Ticket<select id="quickTicket">${tickets.map(p => option(p.key, p.name, 'allzone')).join('')}</select></label><span></span><button class="btn" id="quickGo">Plan my visit</button></div></div></section>
-    <div class="strip"><div class="wrap"><div><b>4</b>Themed zones</div><div><b>${c.attractions.length}</b>Attractions</div><div><b>${money(from)}</b>Tickets from</div><div><b>Demo</b>Payments simulated</div></div></div>
-    <section class="sec"><div class="wrap"><div class="head"><div><p class="eyebrow">Choose your world</p><h2>Four zones</h2></div></div>
-      <div class="zones">${c.zones.map(z => `<a class="zone" style="--c:var(--${z.key})" href="#/${z.key}">${photo(AW.zonePhoto(z.key, 900), z.name)}<div><i class="bar"></i><h3>${esc(z.name)}</h3><span class="small">${esc(z.description)}</span><span class="link">From ${money(zoneProduct(z.key).adult)}</span></div></a>`).join('')}</div></div></section>
-    <section class="sec night"><div class="wrap"><div class="head"><div><p class="eyebrow">Signature</p><h2>Don't miss</h2></div><a class="btn ghost" href="#/attractions">All attractions</a></div>
-      <div class="features">${popular.map(a => `<a class="feature" style="--c:var(--${a.zone})" href="#/attraction/${a.slug}">${photo(AW.attrPhoto(a, 1200), a.name)}<div><p class="eyebrow">${esc(AW.zoneName(a.zone))}</p><h3>${esc(a.name)}</h3><span class="small">${esc(a.description)}</span></div></a>`).join('')}</div></div></section>
-    <section class="sec white"><div class="wrap"><div class="head"><div><p class="eyebrow">Tickets</p><h2>Simple pricing</h2><p class="lead">Weekday prices shown. The server calculates the exact price for your date at checkout.</p></div><a class="btn" href="#/pricing">All prices</a></div>
-      <div class="plans">${c.products.filter(p => ['allzone', 'combo', 'family'].includes(p.key)).map(priceCard).join('')}</div></div></section>
-    <section class="cta">${photo(AW.zonePhoto('adventure', 1600), '')}<div class="wrap"><p class="eyebrow">Ready?</p><h2>Plan your day</h2><p style="max-width:48ch;margin:12px auto 0;color:#dfe2e7">Book in minutes and try the full demo payment flow, from checkout to a QR ticket.</p><a class="btn" href="#/book">Book tickets</a></div></section>`;
-  }, '');
+  AW.actCard = actCard;
 
   function priceCard(t) {
     const sep = t.people ? t.separate_adult * t.people + t.separate_child * t.kids : t.separate_adult;
@@ -54,6 +26,8 @@
       <div>${off ? `<span class="was">${money(sep)}</span> <span class="off">${off}% OFF</span><br>` : ''}<span class="price">${money(t.adult)}</span> <span class="small muted">${t.people ? 'per package' : 'per adult'}</span>${t.people ? '' : `<br><span class="small">Child ${money(t.child)}</span>`}</div>
       <a class="btn ${best ? '' : 'dark'}" href="#/book/${esc(t.key)}">Book now</a></div>`;
   }
+
+  AW.priceCard = priceCard; AW.zoneProduct = zoneProduct;
 
   /* ---------- zone pages ---------- */
   ['amusement', 'water', 'adventure', 'horror'].forEach(z => AW.route(z, () => {
@@ -65,34 +39,6 @@
       <div class="head"><div><h2 style="font-size:2.4rem">${list.length} attractions</h2><p class="lead">Zone ticket ${money(t.adult)} adult · ${money(t.child)} child (weekday).</p></div><a class="btn" href="#/book/${z}">Book ${esc(zone.name)}</a></div>
       <div class="grid g3">${list.map(actCard).join('')}</div></div></section>`;
   }, 'Zone'));
-
-  /* ---------- all attractions ---------- */
-  AW.route('attractions', () => {
-    const c = AW.cat;
-    AW.after = () => {
-      const draw = () => {
-        const zone = $('#fz').value, st = $('#fs').value, q = $('#fq').value.trim().toLowerCase();
-        const list = c.attractions.filter(a => (!zone || a.zone === zone) && (!st || a.status === st) && (!q || (a.name + ' ' + a.description).toLowerCase().includes(q)));
-        $('#attrGrid').innerHTML = list.map(actCard).join('') || '<p class="muted">No attractions match.</p>';
-        $('#attrCount').textContent = list.length + ' attractions';
-      };
-      ['fz', 'fs'].forEach(i => $('#' + i).addEventListener('change', draw)); $('#fq').addEventListener('input', draw); draw();
-    };
-    return `${head('Explore', 'All attractions', 'Every ride, slide and experience, with limits and safety notes.')}<section class="wrap pgsec"><div class="tools"><label class="field">Zone<select id="fz" class="ctl"><option value="">All zones</option>${c.zones.map(z => option(z.key, z.name)).join('')}</select></label>
-      <label class="field">Status<select id="fs" class="ctl"><option value="">Any</option><option>Open</option><option>Maintenance</option><option>Closed</option></select></label><label class="field">Search<input id="fq" class="ctl" type="search" placeholder="Zipline, slide…"></label></div>
-      <p class="small muted" id="attrCount" role="status" style="margin-bottom:14px"></p><div class="grid g3" id="attrGrid"></div></section>`;
-  }, 'All attractions');
-
-  AW.route('attraction', slug => {
-    const a = AW.cat.attractions.find(x => x.slug === slug);
-    if (!a) return notFound();
-    const z = AW.cat.zones.find(x => x.key === a.zone), same = AW.cat.attractions.filter(x => x.zone === a.zone && x.slug !== a.slug).slice(0, 3);
-    return `${head(z.name, a.name, a.description, a.zone)}<section class="wrap pgsec" style="--c:var(--${a.zone})"><div class="grid g2" style="align-items:start">${photo(AW.attrPhoto(a, 1400), a.name, `style="height:380px;--c:var(--${a.zone})"`)}
-      <div class="card"><div class="hbk"><h2 style="font-size:2.4rem">${esc(a.name)}</h2>${AW.pill(a.status)}</div><ul class="facts" style="margin:16px 0"><li><span>Age</span>${esc(a.age)}</li><li><span>Height</span>${esc(a.height)}</li><li><span>Duration</span>${esc(a.duration)}</li><li><span>Pricing</span>${a.included ? 'Free with ' + esc(z.name) + ' ticket' : 'Extra charge'}</li>${a.difficulty ? `<li><span>Difficulty</span>${esc(a.difficulty)}</li>` : ''}${a.group_size ? `<li><span>Group size</span>Up to ${a.group_size}</li>` : ''}</ul>
-      <h3>Safety</h3><p>${esc(a.safety)}</p><p class="price" style="margin:14px 0">${money(a.price)} <span class="small muted" style="font-family:var(--sans);font-size:.85rem">per person${a.group_price ? ` · ${money(a.group_price)} per group` : ''}</span></p>
-      ${a.status === 'Open' ? `<a class="btn" href="#/book/${a.zone}">Book ${esc(z.name)}</a>` : `<p class="note">This attraction is currently <b>${esc(a.status)}</b> and cannot be added to a booking.</p>`}</div></div>
-      ${same.length ? `<h3 class="sub">More in ${esc(z.name)}</h3><div class="grid g3">${same.map(actCard).join('')}</div>` : ''}</section>`;
-  }, 'Attraction');
 
   /* ---------- pricing, packages, offers ---------- */
   AW.route('pricing', () => {
@@ -153,7 +99,7 @@
     return `${head('Get in touch', 'Contact', 'Send a message to the park team.')}<section class="wrap pgsec"><div class="grid g2"><form class="card grid" id="contactForm" style="gap:14px"><label class="field">Name<input name="name" required minlength="2" maxlength="80" autocomplete="name"></label>
       <label class="field">Email<input name="email" type="email" required maxlength="120" autocomplete="email"></label><label class="field">Subject<input name="subject" maxlength="120"></label><label class="field">Message<textarea name="message" required minlength="5" maxlength="2000" rows="5"></textarea></label>
       <p id="contactMsg" role="status" class="small"></p><button class="btn">Send message</button></form>
-      <div class="card"><h3>Reach us</h3><p class="muted" style="margin-top:10px">This is a fictional park, so there is no real phone number, street address or staffed inbox. Messages are stored for the project owner only.</p></div></div></section>`;
+      <div class="card"><h3>Reach us</h3><p class="muted" style="margin-top:10px">Send us a message with the form and we will read it. For booking questions, include your booking ID. For an emergency anywhere, call 112.</p></div></div></section>`;
   }, 'Contact');
 
   AW.route('faq', () => `${head('Help', 'Frequently asked questions', '')}<section class="wrap pgsec prose">${AW.CONTENT.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`, 'FAQ');

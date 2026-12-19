@@ -46,12 +46,15 @@
   /* photos: own file first (public/assets/photos/<slug>.jpg), then a licensed Unsplash photo, then line art on the zone colour */
   const unsplash = (id, w = 900) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=75&w=${w}`;
   AW.unsplash = unsplash;
-  AW.photo = function (sources, alt = '', extra = '', inner = '') {
-    const list = sources.filter(Boolean), none = !list.length;
-    return `<div class="shot${none ? ' noart' : ''}" ${none && alt ? `role="img" aria-label="${esc(alt)}"` : ''} ${extra}>${none ? '' : `<img loading="lazy" decoding="async" src="${esc(list[0])}" data-next="${esc(list.slice(1).join(' '))}" alt="${esc(alt)}" onerror="AW.nextPhoto(this)">`}${inner}</div>`;
+  /* responsive candidates for Unsplash URLs; auto=format makes their CDN send WebP/AVIF where the browser supports it */
+  const srcset = u => /images\.unsplash\.com/.test(u) ? [480, 800, 1200, 1600].map(w => `${u.replace(/([?&])w=\d+/, '$1w=' + w)} ${w}w`).join(', ') : '';
+  AW.photo = function (sources, alt = '', extra = '', inner = '', sizes = '(max-width:820px) 100vw, 50vw', eager = false) {
+    const list = sources.filter(Boolean), none = !list.length, ss = none ? '' : srcset(list[0]);
+    return `<div class="shot${none ? ' noart' : ''}" ${none && alt ? `role="img" aria-label="${esc(alt)}"` : ''} ${extra}>${none ? '' : `<img ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" src="${esc(list[0])}" ${ss ? `srcset="${esc(ss)}" sizes="${esc(sizes)}"` : ''} data-next="${esc(list.slice(1).join(' '))}" alt="${esc(alt)}" onerror="AW.nextPhoto(this)">`}${inner}</div>`;
   };
   AW.nextPhoto = img => {
     const rest = (img.dataset.next || '').split(' ').filter(Boolean);
+    img.removeAttribute('srcset');
     if (rest.length) { img.dataset.next = rest.slice(1).join(' '); img.src = rest[0]; return; }
     const box = img.parentNode; if (!box) return;
     box.classList.add('noart'); if (img.alt) { box.setAttribute('role', 'img'); box.setAttribute('aria-label', img.alt); } img.remove();
@@ -71,14 +74,14 @@
   AW.zoneName = k => (AW.cat.zones.find(z => z.key === k) || {}).name || k;
   AW.product = k => AW.cat.products.find(p => p.key === k);
   AW.rate = (price, type) => Math.round(price * (1 + (type === 'holiday' ? AW.cat.settings.holiday_pct : type === 'weekend' ? AW.cat.settings.weekend_pct : 0) / 100));
-  AW.pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
+  AW.pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()))}</span>`;
   AW.err = (el, e) => { if (el) el.textContent = e.message || String(e); };
 
   /* ---------- router ---------- */
   AW.route = (name, fn, title) => { AW.routes[name] = { fn, title }; };
   AW.go = hash => { if (location.hash === '#' + hash) AW.render(); else location.hash = hash; };
   AW.render = async function () {
-    const parts = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
+    const parts = (location.hash.replace(/^#\/?/, '').split('?')[0] || '').split('/').map(decodeURIComponent);
     const name = parts[0] || 'home', r = AW.routes[name] || AW.routes.notfound, main = $('#main');
     main.innerHTML = '<div class="wrap" style="padding:160px 0 80px" role="status">Loading…</div>';
     try {
@@ -91,6 +94,7 @@
       console.error(e);
       main.innerHTML = `<section class="wrap pgsec" style="padding-top:150px"><div class="card empty" role="alert"><h2>We couldn't load this page</h2><p class="muted">${esc(e.message)}</p><div class="actions"><button class="btn" data-act="reload">Try again</button><a class="btn ghost" href="#/">Home</a></div></div></section>`;
     }
+    if (AW.onRoute) AW.onRoute(name, r);
     window.scrollTo(0, 0);
     if (!AW.keepFocus) main.focus({ preventScroll: true });
     AW.keepFocus = false;
@@ -101,7 +105,7 @@
   AW.loadCatalog = async () => { AW.cat = await AW.api('/catalog'); };
   AW.refreshUser = async () => {
     try { AW.user = (await AW.api('/auth/me')).user; } catch (e) { AW.user = null; }
-    const a = $('#accountLink'); a.textContent = AW.user ? 'My bookings' : 'Log in'; a.href = AW.user ? '#/history' : '#/account';
+    const a = $('#accountLink'); a.textContent = AW.user ? 'My bookings' : 'Log in'; a.href = AW.user ? '#/history' : '#/account'; if (AW.onUser) AW.onUser();
   };
 
   /* clicks: data-act delegation */
@@ -126,4 +130,5 @@
     AW.refreshUser();
     AW.render();
   };
+  AW.err2 = e => e && e.message || String(e);
 })();

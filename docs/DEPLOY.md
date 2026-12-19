@@ -18,7 +18,7 @@ Nothing here needs a paid upgrade. If a limit is hit, the site keeps working but
 1. Create an empty repo (yours is `jhapiyush2003/adventure-Theme-park-`).
 2. Upload this whole folder's contents (drag & drop on github.com works: **Add file → Upload files**), or with git:
    ```bash
-   git init && git add . && git commit -m "Adventure World full-stack demo"
+   git init && git add . && git commit -m "Adventure World"
    git branch -M main && git remote add origin https://github.com/jhapiyush2003/adventure-Theme-park-.git
    git push -u origin main
    ```
@@ -52,7 +52,7 @@ Nothing here needs a paid upgrade. If a limit is hit, the site keeps working but
 pip install httpx
 SMOKE_ADMIN_USER=yourname SMOKE_ADMIN_PASS='yourpassword' python scripts/smoke_test.py https://YOUR-PROJECT.vercel.app
 ```
-Then click through manually: book → pay (try all three outcomes) → ticket → admin login → QR check-in. See [TESTING.md](TESTING.md) for the full list.
+Then click through manually: book (pay at park) → QR ticket → request cancellation → admin approves → admin check-in. See [TESTING.md](TESTING.md) for the full list.
 
 ## 5. Troubleshooting
 
@@ -70,8 +70,20 @@ Then click through manually: book → pay (try all three outcomes) → ticket �
 export DATABASE_URL='postgresql://…'   # the same string
 python scripts/init_db.py
 ```
-(Do not seed demo bookings into a database you want to keep clean.)
+
 
 ## What is NOT done for you
 
-A domain name, email sending, and real payments are intentionally out of scope (no purchases). The default `*.vercel.app` address is free.
+A domain name, email sending and online payments are intentionally out of scope. The default `*.vercel.app` address is free.
+
+## 7. Optional: move the API and database to Render (from Neon)
+
+Render is a separate account you control; nothing here can be done for you from the repo.
+
+1. **Back up first** (read-only on Neon): `python scripts/db_tools.py backup --url "$NEON_URL" --out backup.json` — keep the file private.
+2. Render → **New → Blueprint** → pick this repo. `render.yaml` creates the web service `adventure-world-api` and a Postgres `adventure-world-db`. Fill `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ALLOWED_ORIGINS` (your Vercel URL). **Free tier warning:** free Postgres expires after 30 days and the free web service sleeps after 15 minutes idle — check Render's current pricing; use a paid plan or keep Neon for lasting data.
+3. Dry-run, then migrate (target must be empty): `python scripts/db_tools.py migrate --source "$NEON_URL" --target "$RENDER_URL" --dry-run` then without `--dry-run`. Use the **External** database URL of Render. IDs and relations are preserved; old payment statuses are mapped to `PAY_AT_PARK`/`CONFIRMED`/`PENDING`.
+4. `python scripts/db_tools.py verify --source "$NEON_URL" --target "$RENDER_URL"` must print `ok: true`.
+5. Check `https://<service>.onrender.com/api/health`, then `python scripts/use_render_backend.py https://<service>.onrender.com`, commit and push; Vercel redeploys and proxies `/api/*` to Render (cookies stay same-origin). Run the smoke test.
+6. **Rollback:** `python scripts/use_render_backend.py --vercel-function`, push. Keep the Neon project (and the backup) until Render has run correctly for a while.
+Never paste connection strings in chat, issues or commits.

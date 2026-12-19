@@ -8,7 +8,7 @@ from .config import Settings, today_ist
 from .db import get_db
 from .deps import ADMIN_COOKIE, EMAIL_RE, PHONE_RE, USER_COOKIE, clean_phone, current_user, require_user
 from .models import (Admin, AttractionCategory, ContactMessage, Customer, User)
-from .schemas import AdminLoginIn, ContactIn, LoginIn, QuoteIn, RegisterIn
+from .schemas import AdminLoginIn, ContactIn, LoginIn, PasswordIn, ProfileIn, QuoteIn, RegisterIn
 from .security import (client_ip, hash_password, make_token, rate_limit, valid_password, verify_password)
 from .config import now_utc
 
@@ -32,7 +32,7 @@ def set_cookie(resp: Response, name: str, token: str):
 @router.get("/health")
 def health(db: Session = Depends(get_db)):
     db.query(AttractionCategory).first()
-    return {"ok": True, "demo_mode": True}
+    return {"ok": True}
 
 
 @router.get("/catalog")
@@ -52,15 +52,16 @@ def catalog(db: Session = Depends(get_db)):
         zones=[dict(key=z.key, name=z.name, description=z.description) for z in db.query(AttractionCategory).order_by(AttractionCategory.sort)],
         attractions=[dict(id=a.id, slug=a.slug, zone=a.zone, name=a.name, icon=a.icon, description=a.description, age=a.age, height=a.height,
                           duration=a.duration, price=a.price, group_size=a.group_size, group_price=a.group_price, included=a.included,
-                          difficulty=a.difficulty, safety=a.safety, status=a.status, photo_id=a.photo_id, image=a.image) for a in cat.attractions],
+                          difficulty=a.difficulty, safety=a.safety, status=a.status, photo_id=a.photo_id, image=a.image,
+                          category=a.category, thrill=a.thrill, location=a.location, accessibility=a.accessibility, guidelines=a.guidelines, credit=a.credit) for a in cat.attractions],
         products=products,
         extras=[dict(slug=e.slug, kind=e.kind, category=e.category, name=e.name, price=e.price, veg=e.veg, note=e.note) for e in cat.extras if e.active],
         offers=[dict(code=c.code, title=c.title, type=c.type, value=c.value, min_amount=c.min_amount, expiry=c.expiry.isoformat())
                 for c in cat.coupons.values() if c.active and c.expiry >= today],
         hours=[dict(weekday=h.weekday, open=h.open, close=h.close, closed=h.closed) for h in sorted(cat.hours.values(), key=lambda h: h.weekday)],
         settings={k: s[k] for k in ("tax_rate", "weekend_pct", "holiday_pct", "student_pct", "group1_size", "group1_pct", "group2_size",
-                                    "group2_pct", "hold_hours", "cancel_before_days", "holidays")},
-        today=today.isoformat(), max_advance_days=pricing.MAX_ADVANCE_DAYS, demo_mode=True,
+                                    "group2_pct", "auto_confirm", "cancel_before_days", "holidays")},
+        today=today.isoformat(), max_advance_days=pricing.MAX_ADVANCE_DAYS,
     )
 
 
@@ -97,7 +98,7 @@ def contact(body: ContactIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(422, "Enter a valid email address.")
     db.add(ContactMessage(name=body.name.strip(), email=body.email.strip(), subject=body.subject.strip(), message=body.message.strip()))
     db.commit()
-    return {"ok": True, "message": "Thank you. Your message was saved for the park team (demo site: no one will reply)."}
+    return {"ok": True, "message": "Thank you. Your message has been sent to the park team."}
 
 
 # ---------- customer accounts ----------
@@ -151,6 +152,28 @@ def logout(response: Response):
 @router.get("/auth/me")
 def me(u: User | None = Depends(current_user)):
     return {"user": user_out(u) if u else None}
+
+
+@router.patch("/auth/me")
+def update_profile(body: ProfileIn, u: User = Depends(require_user), db: Session = Depends(get_db)):
+    u.name = body.name.strip()
+    c = db.query(Customer).filter(Customer.user_id == u.id).first()
+    if c:
+        c.name = u.name
+    db.commit()
+    return user_out(u)
+
+
+@router.post("/auth/password")
+def change_password(body: PasswordIn, request: Request, u: User = Depends(require_user), db: Session = Depends(get_db)):
+    rate_limit(db, f"pwchange:{u.id}", 5, 900)
+    if not verify_password(body.current, u.password_hash):
+        raise HTTPException(403, "Your current password is incorrect.")
+    if not valid_password(body.new):
+        raise HTTPException(422, "Password must be 8–100 characters with at least one letter and one number.")
+    u.password_hash = hash_password(body.new)
+    db.commit()
+    return {"ok": True}
 
 
 # ---------- admin login (the rest of the admin API is in routes_admin) ----------
