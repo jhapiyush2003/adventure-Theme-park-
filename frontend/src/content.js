@@ -2,7 +2,7 @@
 export const ZONES = [
   { slug: 'water-world', img: 'water-world-1', name: 'Water World', blurb: 'Wave pools, slides and a lazy river.' },
   { slug: 'adventure-park', img: 'adventure-1', name: 'Adventure Park', blurb: 'Canopy trails and ziplines.' },
-  { slug: 'extreme-adventure', img: 'extreme-1', name: 'Extreme Adventure', blurb: 'Launches, drops and inversions.' },
+  { slug: 'extreme-adventure', img: 'extreme-2', name: 'Extreme Adventure', blurb: 'Launches, drops and inversions.' },
   { slug: 'family-entertainment', img: 'family-1', name: 'Family Entertainment', blurb: 'Rides for every age.' },
   { slug: 'mystery-horror', img: 'horror-1', name: 'Mystery and Horror', blurb: 'Dark rides and haunted halls.' },
 ];
@@ -23,7 +23,7 @@ export const VISIT = [
   { h: 'Know before you go', t: 'Bring ID for your booking reference. Lockers and lifejackets are free.' },
 ];
 export const GALLERY = [
-  { img: 'extreme-1', alt: 'A roller coaster at speed' },
+  { img: 'extreme-2', alt: 'A roller coaster at speed' },
   { img: 'water-world-1', alt: 'Guests in the wave pool' },
   { img: 'night-1', alt: 'The park lit up at night' },
   { img: 'family-1', alt: 'A family on a gentle ride' },
