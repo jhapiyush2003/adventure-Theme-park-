@@ -22,4 +22,12 @@ export const VISIT = [
   { h: 'Accessibility', t: 'Step-free paths, accessible restrooms and wheelchair loans at Guest Services.' },
   { h: 'Know before you go', t: 'Bring ID for your booking reference. Lockers and lifejackets are free.' },
 ];
+export const GALLERY = [
+  { img: 'extreme-1', alt: 'A roller coaster at speed' },
+  { img: 'water-world-1', alt: 'Guests in the wave pool' },
+  { img: 'night-1', alt: 'The park lit up at night' },
+  { img: 'family-1', alt: 'A family on a gentle ride' },
+  { img: 'adventure-1', alt: 'The canopy zipline' },
+  { img: 'events-1', alt: 'An evening show' },
+];
 export const CONTACT = { email: 'support@adventureworld.example', phone: '+91 00000 00000', address: 'Adventure World, Park Road (update in src/content.js)' };
