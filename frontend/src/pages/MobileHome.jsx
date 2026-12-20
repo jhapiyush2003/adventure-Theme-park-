@@ -8,16 +8,27 @@ import { DINING, EVENTS, VISIT, ZONES, CONTACT } from '../content.js';
 export function MobileHome() {
   useDocTitle('');
   const { data } = useFetch(() => api('/attractions?featured=true', { auth: false }), []);
+  const { data: tix } = useFetch(() => api('/ticket-types', { auth: false }), []);
+  const prices = (tix?.ticket_types || []).slice(0, 4);
   return (<>
-    <section className="m-hero" style={{ paddingTop: 'calc(24px + var(--sat))' }}>
-      <Img name="hero" eager /><div><div className="eyebrow" style={{ color: 'var(--brass-2)' }}>Open daily 10:00 to 18:00</div>
-        <h1>Your adventure starts here.</h1><Link className="btn btn-primary btn-block" to="/book">Book tickets</Link></div>
+    <section className="m-hero cine-m" style={{ paddingTop: 'calc(24px + var(--sat))' }}>
+      <Img name="hero" eager alt="" />
+      <div>
+        <div className="eyebrow" style={{ color: 'var(--brass-2)' }}>Open daily 10:00 to 18:00</div>
+        <h1>Escape the ordinary. Enter the extraordinary.</h1>
+        <p className="m-sub">Unforgettable adventures, breathtaking attractions and extraordinary memories.</p>
+        <Link className="btn btn-primary btn-block" to="/book">Book your adventure</Link>
+      </div>
     </section>
     <div className="m-pad">
       <div className="m-quick"><Link to="/book"><Icon n="ticket" />Tickets</Link><Link to="/attractions"><Icon n="ride" />Attractions</Link><Link to="/explore"><Icon n="compass" />Park zones</Link><Link to="/account/bookings"><Icon n="user" />My bookings</Link></div>
-      <h2 className="m-h">Featured</h2>
-      <div className="m-scroll">{(data?.attractions || []).map((a) => (
-        <Link key={a.id} to={`/attractions/${a.slug}`} className="attr-card"><Img name={a.image} alt={a.name} /><div className="body"><h3>{a.name}</h3><Thrill level={a.thrill_level} /></div></Link>))}</div>
+      <h2 className="m-h">Park zones</h2>
+      <div className="m-zones">{ZONES.map((z) => <Link key={z.slug} to={`/attractions?category=${z.slug}`} className="m-zone"><Img name={z.img} /><div><h3>{z.name}</h3><span>{z.blurb}</span></div></Link>)}</div>
+      {(data?.attractions || []).length > 0 && <><h2 className="m-h">Signature attractions</h2>
+        <div className="m-scroll">{data.attractions.map((a) => (
+          <Link key={a.id} to={`/attractions/${a.slug}`} className="attr-card"><Img name={a.image} alt={a.name} /><div className="body"><h3>{a.name}</h3><Thrill level={a.thrill_level} /></div></Link>))}</div></>}
+      {prices.length > 0 && <><h2 className="m-h">Tickets</h2>
+        <div className="m-tix">{prices.map((t) => <Link key={t.id} to="/book" className="m-tix-row"><span><b>{t.name}</b><small>{t.description}</small></span><em>₹{Number(t.price_inr).toLocaleString('en-IN')}</em></Link>)}</div></>}
       <h2 className="m-h">Contact and support</h2><p className="muted">{CONTACT.email}<br />{CONTACT.phone}</p>
     </div>
   </>);

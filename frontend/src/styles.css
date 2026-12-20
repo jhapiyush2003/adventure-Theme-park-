@@ -290,3 +290,30 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   .rise-word > span { transform: none; animation: none; } .hero-sub, .hero.cine .eyebrow, .hero.cine .hero-cta { animation: none; }
   .plx-in { transform: none !important; }
 }
+
+/* ================= Mobile cinematic home ================= */
+.m-hero.cine-m { min-height: 84svh; }
+.cine-m .img img { animation: kenburns 20s ease-out both; }
+.cine-m::after { background: linear-gradient(180deg, rgba(5,12,22,.5), rgba(5,12,22,.1) 35%, rgba(5,12,22,.92)); }
+.cine-m h1 { font-size: 2.5rem; line-height: 1.02; text-transform: uppercase; letter-spacing: .02em; margin-bottom: 12px; }
+.m-sub { opacity: .9; margin-bottom: 20px; }
+.m-zones { display: grid; gap: 12px; }
+.m-zone { position: relative; display: block; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; color: #fff; text-decoration: none; isolation: isolate; }
+.m-zone .img { position: absolute; inset: 0; z-index: -2; } .m-zone::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 30%, rgba(5,12,22,.88)); }
+.m-zone > div { position: absolute; inset: auto 0 0 0; padding: 16px; } .m-zone h3 { color: #fff; margin: 0 0 2px; font-size: 1.5rem; } .m-zone span { font-size: .85rem; opacity: .9; }
+.m-tix { display: grid; gap: 10px; }
+.m-tix-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--brass); border-radius: 8px; text-decoration: none; min-height: 64px; }
+.m-tix-row small { display: block; color: var(--muted); font-size: .8rem; } .m-tix-row em { font: 600 1.5rem var(--display); font-style: normal; color: var(--navy); }
+
+/* ================= Attractions + booking polish (CSS only) ================= */
+.page-hero { position: relative; padding: 110px 0 64px; background: radial-gradient(90% 120% at 80% 0%, #1b4a73, var(--navy) 65%); overflow: hidden; }
+.page-hero::after { content: ''; position: absolute; inset: auto 0 0 0; height: 3px; background: linear-gradient(90deg, transparent, var(--brass-2), transparent); }
+.page-hero .eyebrow { color: var(--brass-2); } .page-hero h1 { letter-spacing: .02em; }
+.attr-card { border-radius: 6px; } .attr-card .img { aspect-ratio: 4/3; } .attr-card:hover .img img { transform: scale(1.06); }
+.attr-card h3 { font-size: 1.6rem; }
+.chip { transition: background .2s, color .2s, border-color .2s; } .chip:hover:not(.on) { border-color: var(--brass); }
+.card { border-radius: 6px; box-shadow: 0 1px 0 rgba(11,29,51,.04); }
+.ticket-row { padding: 22px 0; } .ticket-row h3, .ticket-row b { font-family: var(--display); }
+.summary.card { border-top: 4px solid var(--brass); box-shadow: var(--shadow); }
+.step.on, .step.done { border-top-width: 4px; }
+.ref { background: linear-gradient(135deg, var(--navy), #1f4a73); }
