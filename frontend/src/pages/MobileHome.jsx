@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
-import { Icon, Thrill, useDocTitle, useFetch } from '../components/ui.jsx';
-import { MobileHeader } from '../components/Layout.jsx';
+import { Icon, Reveal, Thrill, useDocTitle, useFetch } from '../components/ui.jsx';
 import { DINING, EVENTS, VISIT, ZONES, CONTACT } from '../content.js';
 
 export function MobileHome() {
@@ -34,21 +33,75 @@ export function MobileHome() {
   </>);
 }
 
+const EVENT_IMG = ['night-1', 'water-world-1', 'family-1'];
+
+/* Shared guide sections (dining, events, visitor information, booking call-to-action). */
+function GuideSections() {
+  return (<>
+    <section className="g-sec g-dark" id="dining">
+      <div className="g-wrap">
+        <Reveal><div className="eyebrow gold">Food and dining</div><h2>Eat well between rides</h2></Reveal>
+        <div className="g-dining">
+          <Reveal className="g-dining-img"><Img name="dining-1" alt="" /></Reveal>
+          <Reveal><ol className="menu">{DINING.map((d, i) => <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>)}</ol></Reveal>
+        </div>
+      </div>
+    </section>
+
+    <section className="g-sec" id="events">
+      <div className="g-wrap">
+        <Reveal><div className="eyebrow">Events and experiences</div><h2>Something on every week</h2></Reveal>
+      </div>
+      <div className="ev-rail">
+        {EVENTS.map((e, i) => (
+          <article className="ev-card" key={e.name}>
+            <Img name={EVENT_IMG[i % EVENT_IMG.length]} />
+            <div className="ev-body"><h3>{e.name}</h3><p>{e.text}</p></div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section className="g-sec g-cream" id="visit">
+      <div className="g-wrap">
+        <Reveal><div className="eyebrow">Visitor information</div><h2>Plan your visit</h2></Reveal>
+        <Reveal className="g-info">{VISIT.map((v) => <div className="g-info-item" key={v.h}><h3>{v.h}</h3><p>{v.t}</p></div>)}</Reveal>
+      </div>
+    </section>
+
+    <section className="g-cta">
+      <Img name="night-1" alt="" />
+      <Reveal className="g-cta-in"><div className="eyebrow gold">Ready when you are</div><h2>Book your adventure</h2>
+        <Link className="btn btn-primary btn-lg" to="/book">Book tickets</Link></Reveal>
+    </section>
+  </>);
+}
+
+function GuideHero({ img, eyebrow, title, text }) {
+  return (
+    <section className="g-hero">
+      <Img name={img} eager alt="" />
+      <div className="g-hero-in"><div className="eyebrow gold">{eyebrow}</div><h1>{title}</h1><p>{text}</p></div>
+    </section>
+  );
+}
+
 export function Explore() {
   useDocTitle('Explore');
-  return (<><MobileHeader title="Explore" /><div className="m-pad">
-    <h2 className="m-h" style={{ marginTop: 0 }}>Park zones</h2>
-    <div className="m-list">{ZONES.map((z) => <Link key={z.slug} className="m-row" to={`/attractions?category=${z.slug}`}><Img name={z.img} /><div><h3>{z.name}</h3><div className="muted" style={{ fontSize: '.85rem' }}>{z.blurb}</div></div></Link>)}</div>
-    <h2 className="m-h">Food and dining</h2>{DINING.map((d) => <p key={d.name}><b>{d.name}.</b> <span className="muted">{d.text}</span></p>)}
-    <h2 className="m-h">Events and experiences</h2>{EVENTS.map((d) => <p key={d.name}><b>{d.name}.</b> <span className="muted">{d.text}</span></p>)}
-    <h2 className="m-h">Visitor information</h2>{VISIT.map((v) => <p key={v.h}><b>{v.h}.</b> <span className="muted">{v.t}</span></p>)}
-  </div></>);
+  return (<>
+    <GuideHero img="aerial-1" eyebrow="Discover the park" title="Explore Adventure World" text="Five zones, great food and something happening every week." />
+    <section className="g-sec g-cream"><div className="g-wrap">
+      <Reveal><div className="eyebrow">Park zones</div><h2>Five worlds, one day</h2></Reveal>
+      <Reveal className="g-zones">{ZONES.map((z) => <Link key={z.slug} to={`/attractions?category=${z.slug}`} className="m-zone"><Img name={z.img} /><div><h3>{z.name}</h3><span>{z.blurb}</span></div></Link>)}</Reveal>
+    </div></section>
+    <GuideSections />
+  </>);
 }
 
 export function Visit() {
   useDocTitle('Plan your visit');
-  return (<><div className="page-hero"><div className="container"><div className="eyebrow">Visitor information</div><h1>Plan your visit</h1></div></div>
-    <div className="container page-body"><div className="grid grid-2">{VISIT.map((v) => <div className="card" key={v.h}><h3>{v.h}</h3><p className="muted" style={{ margin: 0 }}>{v.t}</p></div>)}</div>
-      <h2 style={{ marginTop: 56 }}>Dining</h2><div className="grid grid-3">{DINING.map((d) => <div className="card" key={d.name}><h3>{d.name}</h3><p className="muted" style={{ margin: 0 }}>{d.text}</p></div>)}</div>
-      <h2 style={{ marginTop: 56 }}>Events</h2><div className="grid grid-3">{EVENTS.map((d) => <div className="card" key={d.name}><h3>{d.name}</h3><p className="muted" style={{ margin: 0 }}>{d.text}</p></div>)}</div></div></>);
+  return (<>
+    <GuideHero img="hero" eyebrow="Visitor information" title="Plan your visit" text="Opening hours, getting here, dining and everything to know before you go." />
+    <GuideSections />
+  </>);
 }
