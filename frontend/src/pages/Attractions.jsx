@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
 import { ErrorBox, PageLoad, Thrill, useDocTitle, useFetch, useIsMobile } from '../components/ui.jsx';
@@ -18,6 +18,48 @@ export function AttractionCard({ a }) {
   );
 }
 
+
+/* Search box with a suggestion dropdown: pick a ride (opens it) or a zone (filters the list). */
+function SearchBox({ value, onChange, onPickZone, zones, rides }) {
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const q = value.trim().toLowerCase();
+  const zoneHits = zones.filter((z) => !q || z.name.toLowerCase().includes(q)).map((z) => ({ type: 'zone', key: `z${z.slug}`, label: z.name, sub: 'Park zone', slug: z.slug }));
+  const rideHits = rides.filter((a) => !q || a.name.toLowerCase().includes(q) || (a.category_name || '').toLowerCase().includes(q))
+    .slice(0, 8).map((a) => ({ type: 'ride', key: `r${a.id}`, label: a.name, sub: a.category_name, slug: a.slug }));
+  const items = [...zoneHits, ...rideHits];
+  const choose = (it) => {
+    setOpen(false); setActive(-1);
+    if (it.type === 'ride') nav(`/attractions/${it.slug}`); else { onChange(''); onPickZone(it.slug); }
+  };
+  const onKey = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(items.length - 1, i + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(-1, i - 1)); }
+    else if (e.key === 'Enter' && open && active >= 0 && items[active]) { e.preventDefault(); choose(items[active]); }
+    else if (e.key === 'Escape') { setOpen(false); setActive(-1); }
+  };
+  return (
+    <div className="field search-box" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <label htmlFor="q">Search</label>
+      <input id="q" type="search" role="combobox" aria-expanded={open && items.length > 0} aria-controls="q-list" aria-autocomplete="list"
+        aria-activedescendant={active >= 0 ? `q-opt-${active}` : undefined} autoComplete="off"
+        value={value} onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(-1); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
+        placeholder="Search rides and zones" />
+      {open && items.length > 0 && (
+        <ul className="suggest" id="q-list" role="listbox" aria-label="Suggestions">
+          {items.map((it, i) => (
+            <li key={it.key} id={`q-opt-${i}`} role="option" aria-selected={i === active} className={i === active ? 'on' : ''}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => choose(it)}>
+              <span>{it.label}</span><small>{it.type === 'zone' ? 'Zone' : it.sub}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function Attractions() {
   useDocTitle('Attractions');
   const mobile = useIsMobile();
@@ -27,6 +69,7 @@ export default function Attractions() {
   const set = (k, v) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
   useEffect(() => { const t = setTimeout(() => f.search !== searchText && set('search', searchText.trim()), 300); return () => clearTimeout(t); }); // debounce
   const cats = useFetch(() => api('/categories', { auth: false }), []);
+  const all = useFetch(() => api('/attractions', { auth: false }), []);
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const { data, error, loading } = useFetch(() => api(`/attractions?${qs}`, { auth: false }), [qs]);
   const list = data?.attractions || [];
@@ -37,7 +80,7 @@ export default function Attractions() {
       {(cats.data?.categories || []).map((c) => <button key={c.slug} className={`chip ${f.category === c.slug ? 'on' : ''}`} aria-pressed={f.category === c.slug} onClick={() => set('category', c.slug)}>{c.name}</button>)}
     </div>
     <div className="filters">
-      <div className="field"><label htmlFor="q">Search</label><input id="q" type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search rides and zones" /></div>
+      <SearchBox value={searchText} onChange={setSearchText} onPickZone={(slug) => set('category', slug)} zones={cats.data?.categories || []} rides={all.data?.attractions || []} />
       <div className="field"><label htmlFor="th">Thrill level</label><select id="th" value={f.thrill} onChange={(e) => set('thrill', e.target.value)}><option value="">Any</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} of 5</option>)}</select></div>
       <div className="field"><label htmlFor="mh">Rider height</label><select id="mh" value={f.max_height} onChange={(e) => set('max_height', e.target.value)}><option value="">Any</option><option value="100">Up to 100 cm</option><option value="120">Up to 120 cm</option><option value="140">Up to 140 cm</option></select></div>
       <div className="field"><label htmlFor="so">Sort</label><select id="so" value={f.sort} onChange={(e) => set('sort', e.target.value)}><option value="">Recommended</option><option value="name">Name</option><option value="thrill_desc">Most thrilling</option><option value="thrill_asc">Gentlest</option></select></div>
