@@ -1,4 +1,5 @@
-const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+// Production always uses same-origin /api (Vercel proxies it to Render), so a stale VITE_API_URL can never break the site.
+const BASE = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const KEY = 'aw_token';
 
 export const tokenStore = {
