@@ -25,7 +25,7 @@ export const config = {
   jwtSecret,
   jwtExpiresIn: env.JWT_EXPIRES_IN || '7d',
   corsOrigins: (env.CORS_ORIGINS || 'http://localhost:5173')
-    .split(',').map((s) => s.trim()).filter(Boolean),
+    .split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean), // tolerate a trailing slash
   bcryptCost: Number(env.BCRYPT_COST) || 12,
   parkTimezone: env.PARK_TIMEZONE || 'Asia/Kolkata',
   rateLimitDisabled: env.RATE_LIMIT_DISABLED === 'true' && !isProd,
