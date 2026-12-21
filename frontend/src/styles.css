@@ -292,10 +292,10 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 }
 
 /* ================= Mobile cinematic home ================= */
-.m-hero.cine-m { min-height: 84svh; }
+.m-hero.cine-m { min-height: 84svh; grid-template-columns: minmax(0, 1fr); }
 .cine-m .img img { animation: kenburns 20s ease-out both; }
 .cine-m::after { background: linear-gradient(180deg, rgba(5,12,22,.5), rgba(5,12,22,.1) 35%, rgba(5,12,22,.92)); }
-.cine-m h1 { font-size: 2.5rem; line-height: 1.02; text-transform: uppercase; letter-spacing: .02em; margin-bottom: 12px; }
+.cine-m h1 { font-size: clamp(1.6rem, 8.8vw, 2.5rem); overflow-wrap: anywhere; line-height: 1.02; text-transform: uppercase; letter-spacing: .02em; margin-bottom: 12px; }
 .m-sub { opacity: .9; margin-bottom: 20px; }
 .m-zones { display: grid; gap: 12px; }
 .m-zone { position: relative; display: block; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; color: #fff; text-decoration: none; isolation: isolate; }

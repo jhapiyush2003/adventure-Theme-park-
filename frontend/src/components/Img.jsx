@@ -40,6 +40,8 @@ function Scene({ zone, seed }) {
 
 export default function Img({ name = 'hero', alt = '', className = '', eager = false }) {
   const [failed, setFailed] = useState(false);
+  // Phones get the portrait <key>-800.webp when it exists; a missing file falls back to the main image.
+  const [small, setSmall] = useState(true);
   const zone = zoneOf(name);
   const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
   return (
@@ -48,10 +50,11 @@ export default function Img({ name = 'hero', alt = '', className = '', eager = f
         ? <Scene zone={zone} seed={seed} />
         : (
           <picture>
+            {small && <source media="(max-width: 768px)" srcSet={`/images/${name}-800.webp`} type="image/webp" />}
             <img
-              src={`/images/${name}.webp`} srcSet={`/images/${name}-800.webp 800w, /images/${name}.webp 1600w`}
-              sizes="(max-width: 800px) 100vw, 50vw" alt="" loading={eager ? 'eager' : 'lazy'} decoding="async"
-              fetchpriority={eager ? 'high' : 'auto'} onError={() => setFailed(true)}
+              src={`/images/${name}.webp`}
+              alt="" loading={eager ? 'eager' : 'lazy'} decoding="async"
+              fetchpriority={eager ? 'high' : 'auto'} onError={() => (small ? setSmall(false) : setFailed(true))}
             />
           </picture>
         )}
