@@ -317,3 +317,10 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .summary.card { border-top: 4px solid var(--brass); box-shadow: var(--shadow); }
 .step.on, .step.done { border-top-width: 4px; }
 .ref { background: linear-gradient(135deg, var(--navy), #1f4a73); }
+
+/* search suggestions */
+.search-box { position: relative; }
+.suggest { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 6px; list-style: none; max-height: 320px; overflow-y: auto; background: #fff; border: 1.5px solid #cfc7b6; border-radius: 12px; box-shadow: 0 16px 40px rgba(11,29,51,.18); }
+.suggest li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.suggest li:hover, .suggest li.on { background: var(--cream); }
+.suggest li span { font-weight: 600; } .suggest li small { color: var(--muted); white-space: nowrap; }
