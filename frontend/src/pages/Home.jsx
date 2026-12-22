@@ -53,7 +53,7 @@ export default function Home() {
     <section className="hero cine">
       <Img name="hero" eager alt="" className="hero-img" />
       <div className="container"><div className="hero-inner">
-        <div className="eyebrow gold">Open daily, 10:00 to 18:00</div>
+        <div className="eyebrow gold">Open daily, 10:00 to 20:00</div>
         <h1><RiseText text={'ESCAPE THE ORDINARY.\nENTER THE EXTRAORDINARY.'} delay={250} /></h1>
         <p className="hero-sub">Discover a world of unforgettable adventures, breathtaking attractions and extraordinary memories.</p>
         <div className="hero-cta"><Link className="btn btn-primary btn-lg" to="/book">Book your adventure</Link><Link className="btn btn-light btn-lg" to="/attractions">Explore attractions</Link></div>
