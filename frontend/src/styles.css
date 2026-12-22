@@ -186,7 +186,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .hero.cine { min-height: 100svh; }
 .hero.cine::after { background: linear-gradient(180deg, rgba(5,12,22,.6) 0%, rgba(5,12,22,.1) 38%, rgba(5,12,22,.92) 100%), radial-gradient(70% 60% at 20% 90%, rgba(5,12,22,.55), transparent); }
 .hero.cine .hero-img img { animation: kenburns 22s ease-out both; }
-@keyframes kenburns { from { transform: scale(1.12); } to { transform: scale(1); } }
+@keyframes kenburns { from { transform: scale(1.04); } to { transform: scale(1); } }
 .hero.cine h1 { font-size: clamp(2.6rem, 6.4vw, 5.6rem); letter-spacing: .02em; line-height: 1.02; margin-bottom: 22px; text-shadow: 0 4px 40px rgba(0,0,0,.45); }
 .hero-inner { max-width: 880px; animation: none; padding-bottom: 15vh; }
 .hero-sub { font-size: 1.2rem; max-width: 560px; opacity: .92; animation: fadeup 1s .9s ease both; }

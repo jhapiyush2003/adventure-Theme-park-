@@ -13,7 +13,7 @@ export function MobileHome() {
     <section className="m-hero cine-m" style={{ paddingTop: 'calc(24px + var(--sat))' }}>
       <Img name="hero" eager alt="" />
       <div>
-        <div className="eyebrow" style={{ color: 'var(--brass-2)' }}>Open daily 10:00 to 18:00</div>
+        <div className="eyebrow" style={{ color: 'var(--brass-2)' }}>Open daily 10:00 to 20:00</div>
         <h1>Escape the ordinary. Enter the extraordinary.</h1>
         <p className="m-sub">Unforgettable adventures, breathtaking attractions and extraordinary memories.</p>
         <Link className="btn btn-primary btn-block" to="/book">Book your adventure</Link>

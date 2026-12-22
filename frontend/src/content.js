@@ -17,7 +17,7 @@ export const EVENTS = [
   { name: 'Group Days', text: 'Discounted entry for schools, offices and clubs of ten or more.' },
 ];
 export const VISIT = [
-  { h: 'Opening hours', t: 'Daily, 10:00 to 18:00. Last entry at 16:30.' },
+  { h: 'Opening hours', t: 'Daily, 10:00 to 20:00. Last entry at 18:30.' },
   { h: 'Getting here', t: 'Free parking on site. Shuttle from the main city station every 30 minutes.' },
   { h: 'Accessibility', t: 'Step-free paths, accessible restrooms and wheelchair loans at Guest Services.' },
   { h: 'Know before you go', t: 'Bring ID for your booking reference. Lockers and lifejackets are free.' },
