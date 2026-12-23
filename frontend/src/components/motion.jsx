@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => typeof window !== 'undefined' && (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('lite'));
 
 /* Parallax wrapper: moves its child slowly against the scroll. Disabled for reduced motion.
    Uses one rAF-throttled scroll listener per instance and only runs while on screen. */
