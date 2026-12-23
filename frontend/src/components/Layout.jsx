@@ -27,7 +27,7 @@ export function DesktopLayout() {
         </div>
       </div>
     </header>
-    <main id="main"><Outlet /></main>
+    <main id="main" key={pathname} className="page-in"><Outlet /></main>
     <footer className="site-footer" id="contact">
       <div className="container">
         <div className="footer-grid">

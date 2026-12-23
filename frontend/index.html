@@ -19,9 +19,9 @@
   <meta property="og:description" content="Water rides, extreme coasters and family attractions. Book your visit online." />
   <meta property="og:image" content="/icons/og-image.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Fonts are self-hosted (bundled by Vite): no third-party request, no layout shift from a late stylesheet. -->
+  <link rel="preload" as="image" type="image/webp" href="/images/hero-800.webp" media="(max-width: 768px)" fetchpriority="high" />
+  <link rel="preload" as="image" type="image/webp" href="/images/hero.webp" media="(min-width: 769px)" fetchpriority="high" />
 </head>
 <body>
   <div id="root"></div>
