@@ -5,7 +5,7 @@ import { ErrorBox, PageLoad, PayBadge, StatusBadge, useDocTitle, useFetch } from
 
 export function AdminLayout() {
   useDocTitle('Admin');
-  const L = [['/admin', 'Dashboard', true], ['/admin/bookings', 'Bookings'], ['/admin/attractions', 'Attractions'], ['/admin/tickets', 'Tickets'], ['/admin/customers', 'Customers']];
+  const L = [['/admin', 'Dashboard', true], ['/admin/bookings', 'Bookings'], ['/admin/attractions', 'Attractions'], ['/admin/tickets', 'Tickets'], ['/admin/customers', 'Customers'], ['/admin/users', 'Staff & roles'], ['/staff', 'Staff desk'], ['/maintenance', 'Maintenance']];
   return (<div className="admin"><nav className="admin-side" aria-label="Admin"><div className="brand" style={{ padding: '4px 14px 18px', display: 'block' }}>ADVENTURE <span>WORLD</span></div>
     {L.map(([to, l, end]) => <NavLink key={to} to={to} end={end}>{l}</NavLink>)}<Link to="/" style={{ marginTop: 20 }}>← Back to site</Link></nav>
     <main className="admin-main" id="main"><Outlet /></main></div>);

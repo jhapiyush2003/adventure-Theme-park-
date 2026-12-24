@@ -81,3 +81,9 @@ export function useFetch(fn, deps = []) {
   }, deps);
   return s;
 }
+
+export const RIDE_STATUS = {
+  OPEN: ['Open', 'badge-ok'], DELAYED: ['Delayed', 'badge-warn'],
+  CLOSED: ['Closed', 'badge-bad'], MAINTENANCE: ['Maintenance', 'badge-bad'],
+};
+export const RideBadge = ({ status }) => { const [t, c] = RIDE_STATUS[status] || [status, '']; return <span className={`badge ${c}`}>{t}</span>; };

@@ -337,4 +337,34 @@ router.patch('/customers/:id', asyncHandler(async (req, res) => {
   res.json({ customer: rows[0] });
 }));
 
+/* --------------------------- staff & role management --------------------------- */
+
+const ROLES = ['customer', 'staff', 'maintenance', 'admin'];
+
+router.get('/users', asyncHandler(async (req, res) => {
+  const params = []; const where = [];
+  if (ROLES.includes(req.query.role)) { params.push(req.query.role); where.push(`role = $${params.length}`); }
+  if (typeof req.query.search === 'string' && req.query.search.trim()) {
+    params.push(`%${req.query.search.trim().slice(0, 60).replace(/[%_\\]/g, '\\$&')}%`);
+    where.push(`(name ILIKE $${params.length} OR email ILIKE $${params.length})`);
+  }
+  const { rows } = await query(
+    `SELECT id, name, email, phone, role, is_active, created_at FROM users
+     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+     ORDER BY (role = 'customer'), role, created_at DESC LIMIT 200`, params);
+  res.json({ users: rows });
+}));
+
+router.patch('/users/:id', asyncHandler(async (req, res) => {
+  const body = parse(z.object({ role: z.enum(ROLES).optional(), is_active: z.boolean().optional() }).strict(), req.body);
+  const id = Number(req.params.id) || 0;
+  if (id === req.user.id) throw conflict('SELF_CHANGE', 'You cannot change your own role or access.');
+  const { rows } = await query(
+    `UPDATE users SET role = COALESCE($1, role), is_active = COALESCE($2, is_active), token_version = token_version + 1
+     WHERE id = $3 RETURNING id, name, email, phone, role, is_active, created_at`,
+    [body.role ?? null, body.is_active ?? null, id]);
+  if (!rows[0]) throw notFound('User not found.');
+  res.json({ user: rows[0] });
+}));
+
 export default router;

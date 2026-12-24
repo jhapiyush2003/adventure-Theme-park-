@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
-import { ErrorBox, PageLoad, Thrill, useDocTitle, useFetch, useIsMobile } from '../components/ui.jsx';
+import { ErrorBox, PageLoad, RideBadge, Thrill, useDocTitle, useFetch, useIsMobile } from '../components/ui.jsx';
 import { MobileHeader } from '../components/Layout.jsx';
 
 export function AttractionCard({ a }) {
@@ -12,7 +12,7 @@ export function AttractionCard({ a }) {
       <div className="body">
         <span className="badge" style={{ alignSelf: 'flex-start' }}>{a.category_name}</span>
         <h3>{a.name}</h3><p className="muted" style={{ margin: 0 }}>{a.short_description}</p>
-        <div className="meta"><Thrill level={a.thrill_level} /><span>{a.duration_minutes} min</span><span>{a.min_height_cm ? `${a.min_height_cm} cm min` : 'No height limit'}</span></div>
+        <div className="meta"><Thrill level={a.thrill_level} /><span>{a.duration_minutes} min</span><span>{a.min_height_cm ? `${a.min_height_cm} cm min` : 'No height limit'}</span>{a.operating_status && a.operating_status !== 'OPEN' && <RideBadge status={a.operating_status} />}</div>
       </div>
     </Link>
   );
@@ -90,7 +90,7 @@ export default function Attractions() {
   const body = (<>
     <ErrorBox error={error} />
     {loading && !data ? <PageLoad /> : list.length === 0 && !error ? <p className="muted">No attractions match those filters. <button className="chip" onClick={() => setSp({}, { replace: true })}>Clear filters</button></p>
-      : mobile ? <div className="m-list">{list.map((a) => <Link key={a.id} className="m-row" to={`/attractions/${a.slug}`}><Img name={a.image} alt="" /><div><h3>{a.name}</h3><div className="muted" style={{ fontSize: '.82rem' }}>{a.category_name}</div><div style={{ marginTop: 6 }}><Thrill level={a.thrill_level} /> <span className="muted" style={{ fontSize: '.8rem' }}>· {a.duration_minutes} min</span></div></div></Link>)}</div>
+      : mobile ? <div className="m-list">{list.map((a) => <Link key={a.id} className="m-row" to={`/attractions/${a.slug}`}><Img name={a.image} alt="" /><div><h3>{a.name}</h3><div className="muted" style={{ fontSize: '.82rem' }}>{a.category_name}</div><div style={{ marginTop: 6 }}><Thrill level={a.thrill_level} /> <span className="muted" style={{ fontSize: '.8rem' }}>· {a.duration_minutes} min</span> {a.operating_status && a.operating_status !== 'OPEN' && <RideBadge status={a.operating_status} />}</div></div></Link>)}</div>
         : <div className="grid grid-3">{list.map((a) => <AttractionCard key={a.id} a={a} />)}</div>}
   </>);
 
@@ -104,7 +104,7 @@ export function AttractionDetail() {
   const a = data?.attraction; useDocTitle(a?.name);
   if (loading) return <PageLoad />;
   if (error) return <div className="container page-body"><ErrorBox error={error} /><Link className="btn btn-ghost" to="/attractions">Back to attractions</Link></div>;
-  const facts = [['Category', a.category_name], ['Thrill level', <Thrill key="t" level={a.thrill_level} />], ['Duration', `${a.duration_minutes} minutes`], ['Height', a.min_height_cm ? `Minimum ${a.min_height_cm} cm` : 'No height restriction'], ['Age', a.age_recommendation]];
+  const facts = [['Category', a.category_name], ['Thrill level', <Thrill key="t" level={a.thrill_level} />], ['Duration', `${a.duration_minutes} minutes`], ['Height', a.min_height_cm ? `Minimum ${a.min_height_cm} cm` : 'No height restriction'], ['Age', a.age_recommendation], ['Status', <span key="s"><RideBadge status={a.operating_status || 'OPEN'} />{a.status_note ? ` ${a.status_note}` : ''}</span>]];
   const content = (<>
     <div className="detail-grid">
       <div>

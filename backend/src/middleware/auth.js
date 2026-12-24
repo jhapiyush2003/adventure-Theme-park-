@@ -40,6 +40,14 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   next();
 });
 
+/** Allow only the listed roles (admin is always allowed). */
+export const requireRole = (...roles) => [
+  requireAuth,
+  (req, _res, next) => (req.user.role === 'admin' || roles.includes(req.user.role)
+    ? next()
+    : next(forbidden('You do not have access to this area.'))),
+];
+
 export const requireAdmin = [
   requireAuth,
   (req, _res, next) => (req.user.role === 'admin' ? next() : next(forbidden('Administrator access required.'))),

@@ -13,6 +13,9 @@ const Book = lazy(() => import('./pages/Book.jsx'));
 const Payment = lazy(() => import('./pages/Payment.jsx'));
 const BookingViews = lazy(() => import('./pages/BookingView.jsx').then((m) => ({ default: m.BookingDetail })));
 const MyBookings = lazy(() => import('./pages/BookingView.jsx').then((m) => ({ default: m.MyBookings })));
+const VisitorDashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const O = (n) => lazy(() => import('./pages/Ops.jsx').then((m) => ({ default: m[n] })));
+const OpsLayout = O('OpsLayout'), StaffDesk = O('StaffDesk'), RideControl = O('RideControl'), MaintenanceBoard = O('MaintenanceBoard'), AdminUsers = O('AdminUsers');
 const A = (n) => lazy(() => import('./pages/Admin.jsx').then((m) => ({ default: m[n] })));
 const AdminLayout = A('AdminLayout'), Dashboard = A('Dashboard'), AdminBookings = A('AdminBookings'), AdminAttractions = A('AdminAttractions'), AdminTickets = A('AdminTickets'), AdminCustomers = A('AdminCustomers');
 
@@ -56,14 +59,20 @@ export default function App() {
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="register" element={<AuthPage mode="register" />} />
           <Route path="account" element={<Account />} />
+          <Route path="dashboard" element={<RequireAuth><VisitorDashboard /></RequireAuth>} />
           <Route path="account/bookings" element={<RequireAuth><MyBookings /></RequireAuth>} />
           <Route path="booking/:reference" element={<RequireAuth><BookingViews /></RequireAuth>} />
           <Route path="booking/:reference/pay" element={<RequireAuth><Payment /></RequireAuth>} />
           <Route path="*" element={<NotFound />} />
         </Route>
+        <Route element={<RequireAuth roles={['staff', 'maintenance']}><OpsLayout /></RequireAuth>}>
+          <Route path="staff" element={<RequireAuth roles={['staff']}><StaffDesk /></RequireAuth>} />
+          <Route path="staff/rides" element={<RideControl />} />
+          <Route path="maintenance" element={<MaintenanceBoard />} />
+        </Route>
         <Route path="admin" element={<RequireAuth admin><AdminLayout /></RequireAuth>}>
           <Route index element={<Dashboard />} /><Route path="bookings" element={<AdminBookings />} /><Route path="attractions" element={<AdminAttractions />} />
-          <Route path="tickets" element={<AdminTickets />} /><Route path="customers" element={<AdminCustomers />} />
+          <Route path="tickets" element={<AdminTickets />} /><Route path="customers" element={<AdminCustomers />} /><Route path="users" element={<AdminUsers />} />
         </Route>
       </Routes>
     </Suspense>
