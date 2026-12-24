@@ -18,8 +18,8 @@ export function DesktopLayout() {
         <Link to="/" className="brand">ADVENTURE <span>WORLD</span></Link>
         <nav className="nav-links" aria-label="Main">
           <NavLink to="/attractions">Attractions</NavLink><NavLink to="/visit">Plan your visit</NavLink><NavLink to="/book">Tickets</NavLink>
-          {user && <NavLink to="/account/bookings">My bookings</NavLink>}
-          {user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
+          {user && <NavLink to="/dashboard">Dashboard</NavLink>}{user && <NavLink to="/account/bookings">My bookings</NavLink>}
+          {['staff', 'maintenance'].includes(user?.role) && <NavLink to={user.role === 'staff' ? '/staff' : '/maintenance'}>Operations</NavLink>}{user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <div className="nav-actions">
           {user ? (<><Link className="btn btn-light btn-sm" to="/account">{user.name.split(' ')[0]}</Link><button className="btn btn-light btn-sm" onClick={() => { signOut(); nav('/'); }}>Sign out</button></>)

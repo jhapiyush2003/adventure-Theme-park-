@@ -111,6 +111,23 @@ export async function seed({ log = console.log } = {}) {
   } else {
     log('ADMIN_EMAIL / ADMIN_PASSWORD not set: no admin account created');
   }
+  // A few sample jobs so the maintenance board is not empty on a fresh install (only when there are none).
+  const { rows: [{ n }] } = await pool.query('SELECT COUNT(*)::int AS n FROM maintenance_tickets');
+  if (n === 0) {
+    const ride = async (slug) => (await pool.query('SELECT id FROM attractions WHERE slug = $1', [slug])).rows[0]?.id ?? null;
+    const samples = [
+      ['Inspect restraint latches', 'Routine weekly check of all lap-bar latches.', 'MEDIUM', 'OPEN', await ride('tidal-surge'), null],
+      ['Replace flickering queue lights', 'Three bulbs out along the main queue.', 'LOW', 'IN_PROGRESS', await ride('tidal-surge'), null],
+      ['Soap dispensers empty', 'Refill toilets near the food court.', 'LOW', 'OPEN', null, 'Food court'],
+      ['Gate turnstile 2 jams', 'Intermittent jam, staff using turnstile 1 and 3.', 'HIGH', 'BLOCKED', null, 'Main gate'],
+    ];
+    for (const [title, description, priority, status, attraction_id, area] of samples) {
+      await pool.query(
+        `INSERT INTO maintenance_tickets (title, description, priority, status, attraction_id, area) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [title, description, priority, status, attraction_id, area]);
+    }
+    log(`seeded ${samples.length} sample maintenance tickets`);
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
