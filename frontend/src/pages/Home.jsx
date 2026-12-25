@@ -3,7 +3,8 @@ import { api } from '../api.js';
 import Img from '../components/Img.jsx';
 import { Parallax, RiseText } from '../components/motion.jsx';
 import { Reveal, Thrill, useDocTitle, useFetch } from '../components/ui.jsx';
-import { CONTACT, DINING, EVENTS, GALLERY, VISIT, ZONES } from '../content.js';
+import { CONTACT, DINING, EVENTS, VISIT, ZONES } from '../content.js';
+import Gallery from '../components/Gallery.jsx';
 import { AttractionCard } from './Attractions.jsx';
 
 const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
@@ -139,11 +140,8 @@ export default function Home() {
       </div>
     </section>
 
-    {/* 9. Gallery: asymmetric mosaic */}
-    <section className="section gallery" id="gallery"><div className="container">
-      <Reveal className="section-head"><div className="eyebrow">Gallery</div><h2>Moments from the park</h2></Reveal>
-      <Reveal className="gal">{GALLERY.map((g, i) => <figure key={g.img} className={`g${i + 1}`}><Img name={g.img} alt={g.alt} /></figure>)}</Reveal>
-    </div></section>
+    {/* 9. Gallery: cinematic stage + filmstrip */}
+    <Gallery />
 
     {/* 10. Ticket packages: live prices from the API */}
     <section className="section tickets" id="tickets"><div className="container">

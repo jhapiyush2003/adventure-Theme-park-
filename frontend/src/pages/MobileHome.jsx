@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
 import { Icon, Reveal, Thrill, useDocTitle, useFetch } from '../components/ui.jsx';
+import Gallery from '../components/Gallery.jsx';
 import { DINING, EVENTS, VISIT, ZONES, CONTACT } from '../content.js';
 
 export function MobileHome() {
@@ -30,6 +31,7 @@ export function MobileHome() {
         <div className="m-tix">{prices.map((t) => <Link key={t.id} to="/book" className="m-tix-row"><span><b>{t.name}</b><small>{t.description}</small></span><em>₹{Number(t.price_inr).toLocaleString('en-IN')}</em></Link>)}</div></>}
       <h2 className="m-h">Contact and support</h2><p className="muted">{CONTACT.email}<br />{CONTACT.phone}</p>
     </div>
+    <Gallery />
   </>);
 }
 
@@ -94,6 +96,7 @@ export function Explore() {
       <Reveal><div className="eyebrow">Park zones</div><h2>Five worlds, one day</h2></Reveal>
       <Reveal className="g-zones">{ZONES.map((z) => <Link key={z.slug} to={`/attractions?category=${z.slug}`} className="m-zone"><Img name={z.img} /><div><h3>{z.name}</h3><span>{z.blurb}</span></div></Link>)}</Reveal>
     </div></section>
+    <Gallery />
     <GuideSections />
   </>);
 }
