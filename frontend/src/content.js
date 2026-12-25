@@ -23,11 +23,11 @@ export const VISIT = [
   { h: 'Know before you go', t: 'Bring ID for your booking reference. Lockers and lifejackets are free.' },
 ];
 export const GALLERY = [
-  { img: 'extreme-2', alt: 'A roller coaster at speed' },
-  { img: 'water-world-1', alt: 'Guests in the wave pool' },
-  { img: 'night-1', alt: 'The park lit up at night' },
-  { img: 'family-1', alt: 'A family on a gentle ride' },
-  { img: 'adventure-1', alt: 'The canopy zipline' },
-  { img: 'events-1', alt: 'An evening show' },
+  { img: 'extreme-2', alt: 'A roller coaster looping against a cloudy sky' },
+  { img: 'water-world-1', alt: 'Guests riding waves in the wave pool' },
+  { img: 'night-1', alt: 'The Ferris wheel lit up at night' },
+  { img: 'family-1', alt: 'Families riding the classic carousel' },
+  { img: 'adventure-1', alt: 'Rope bridges high in the forest canopy' },
+  { img: 'events-1', alt: 'Fireworks over the lagoon' },
 ];
 export const CONTACT = { email: 'support@adventureworld.example', phone: '+91 00000 00000', address: 'Adventure World, Park Road (update in src/content.js)' };
