@@ -1,15 +1,7 @@
 import { useState } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api, fmtDate, inr } from '../api.js';
-import { ErrorBox, PageLoad, PayBadge, StatusBadge, useDocTitle, useFetch } from '../components/ui.jsx';
-
-export function AdminLayout() {
-  useDocTitle('Admin');
-  const L = [['/admin', 'Dashboard', true], ['/admin/bookings', 'Bookings'], ['/admin/attractions', 'Attractions'], ['/admin/tickets', 'Tickets'], ['/admin/customers', 'Customers'], ['/admin/users', 'Staff & roles'], ['/staff', 'Staff desk'], ['/maintenance', 'Maintenance']];
-  return (<div className="admin"><nav className="admin-side" aria-label="Admin"><div className="brand" style={{ padding: '4px 14px 18px', display: 'block' }}>ADVENTURE <span>WORLD</span></div>
-    {L.map(([to, l, end]) => <NavLink key={to} to={to} end={end}>{l}</NavLink>)}<Link to="/" style={{ marginTop: 20 }}>← Back to site</Link></nav>
-    <main className="admin-main" id="main"><Outlet /></main></div>);
-}
+import { ErrorBox, PageLoad, PayBadge, StatusBadge, useFetch } from '../components/ui.jsx';
 
 export function Dashboard() {
   const { data: s, error, loading } = useFetch(() => api('/admin/stats'), []);
@@ -17,6 +9,7 @@ export function Dashboard() {
   const B = s.bookings, P = s.payments;
   const T = ({ v, l, demo }) => <div className={`stat ${demo ? 'demo' : ''}`}><b>{v}</b><span>{l}</span></div>;
   return (<><h1>Dashboard</h1>
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}><Link className="btn btn-dark btn-sm" to="/staff">Staff desk</Link><Link className="btn btn-dark btn-sm" to="/maintenance">Maintenance board</Link><Link className="btn btn-ghost btn-sm" to="/admin/team">Manage team</Link></div>
     <div className="stat-grid"><T v={B.total} l="Total bookings" /><T v={B.confirmed} l="Confirmed" /><T v={B.pending} l="Pending" /><T v={B.cancelled} l="Cancelled" /><T v={B.cancellation_requests} l="Cancellation requests" /><T v={B.upcoming_visits} l="Upcoming visits" /><T v={s.customers} l="Customers" /><T v={s.attractions} l="Active attractions" /></div>
     <h2 style={{ fontSize: '1.7rem' }}>Recorded payments</h2>
     <div className="stat-grid"><T v={inr(P.real_online_payments_collected_inr)} l="Real online payments collected (this demo has no payment gateway)" />
@@ -55,7 +48,7 @@ export function AdminAttractions() {
   const [cname, setCname] = useState('');
   async function save(e) {
     e.preventDefault(); setErr(null); const a = edit; const body = { ...a, category_id: +a.category_id, thrill_level: +a.thrill_level, duration_minutes: +a.duration_minutes, min_height_cm: a.min_height_cm === '' || a.min_height_cm == null ? null : +a.min_height_cm };
-    ['id', 'slug', 'created_at', 'category_name', 'category_slug'].forEach((k) => delete body[k]);
+    ['id', 'slug', 'created_at', 'category_name', 'category_slug', 'operating_status', 'ride_status'].forEach((k) => delete body[k]);
     try { await api(a.id ? `/admin/attractions/${a.id}` : '/admin/attractions', { method: a.id ? 'PUT' : 'POST', body }); setEdit(null); setTick((t) => t + 1); } catch (x) { setErr(x); }
   }
   async function del(a) { if (!window.confirm(`Delete ${a.name}? This cannot be undone.`)) return; try { await api(`/admin/attractions/${a.id}`, { method: 'DELETE' }); setTick((t) => t + 1); } catch (x) { setErr(x); } }
@@ -118,7 +111,7 @@ export function AdminCustomers() {
       {data.customers.map((c) => <tr key={c.id}><td><b>{c.name}</b></td><td>{c.email}</td><td>{c.phone || '—'}</td><td>{c.booking_count}</td><td>{new Date(c.created_at).toLocaleDateString('en-IN')}</td><td>{c.is_active ? <span className="badge badge-ok">Active</span> : <span className="badge badge-bad">Disabled</span>}</td>
         <td style={{ display: 'flex', gap: 6 }}><button className="btn btn-ghost btn-sm" onClick={() => setSel(c.id)}>Bookings</button><button className="btn btn-ghost btn-sm" onClick={() => toggle(c)}>{c.is_active ? 'Disable' : 'Enable'}</button></td></tr>)}
       {data.customers.length === 0 && <tr><td colSpan="7" className="muted">No customers yet.</td></tr>}</tbody></table></div>}
-    {sel && <Modal title={detail.data ? `${detail.data.customer.name}: booking history` : 'Loading…'} onClose={() => setSel(null)}>
-      {detail.data?.bookings.length === 0 && <p className="muted">No bookings.</p>}{detail.data?.bookings.map((b) => <div className="sum-row" key={b.reference}><span><b>{b.reference}</b> · {fmtDate(b.visit_date)}</span><span><StatusBadge status={b.status} /> {inr(b.total_inr)}</span></div>)}
+    {sel && <Modal title={detail.data ? `${detail.data.customer.name}: booking history` : 'Booking history'} onClose={() => setSel(null)}>
+      <ErrorBox error={detail.error} />{detail.data?.bookings.length === 0 && <p className="muted">No bookings.</p>}{detail.data?.bookings.map((b) => <div className="sum-row" key={b.reference}><span><b>{b.reference}</b> · {fmtDate(b.visit_date)}</span><span><StatusBadge status={b.status} /> {inr(b.total_inr)}</span></div>)}
       <button className="btn btn-ghost" style={{ marginTop: 16 }} onClick={() => setSel(null)}>Close</button></Modal>}</>);
 }

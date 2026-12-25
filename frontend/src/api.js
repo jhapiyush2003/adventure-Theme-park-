@@ -1,5 +1,4 @@
-// Production always uses same-origin /api (Vercel proxies it to Render), so a stale VITE_API_URL can never break the site.
-const BASE = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const KEY = 'aw_token';
 
 export const tokenStore = {
@@ -21,17 +20,10 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
   const token = tokenStore.get();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
   let res;
-  const init = { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined };
   try {
-    res = await fetch(`${BASE}/api${path}`, init);
+    res = await fetch(`${BASE}/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch {
-    // The free hosting plan sleeps when idle; one retry after a short pause covers a cold start.
-    // Only safe requests are retried so a booking or payment is never sent twice.
-    if (method !== 'GET') throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your connection and try again.');
-    await new Promise((r) => setTimeout(r, 2500));
-    try { res = await fetch(`${BASE}/api${path}`, init); } catch {
-      throw new ApiError(0, 'NETWORK', 'The server is not responding. It may be waking up, so please try again in a minute.');
-    }
+    throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your connection and try again.');
   }
   if (res.status === 204) return null;
   let data = null;

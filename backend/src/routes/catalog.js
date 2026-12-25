@@ -9,7 +9,7 @@ const router = Router();
 
 const ATTRACTION_COLS = `a.id, a.slug, a.name, a.short_description, a.description, a.thrill_level, a.duration_minutes,
   a.min_height_cm, a.age_recommendation, a.accessibility, a.guidelines, a.image, a.featured,
-  a.operating_status, a.status_note,
+  ride_status(a.id, a.operating_status) AS ride_status,
   c.slug AS category_slug, c.name AS category_name`;
 
 router.get('/categories', asyncHandler(async (_req, res) => {

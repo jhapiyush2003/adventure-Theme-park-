@@ -5,7 +5,7 @@ import { config } from '../config.js';
 import { query, tx } from '../db.js';
 import { asyncHandler, badRequest, conflict, notFound } from '../errors.js';
 import { requireAuth } from '../middleware/auth.js';
-import { unitsBooked } from '../capacity.js';
+import { assertStillAvailable, lockDate, unitsBooked } from '../capacity.js';
 import { describePayment, modeLabel, PAYMENT_MODES, resolvePayment, SIMULATED_MODES } from '../payments.js';
 import { dateField, emailField, isWeekend, nameField, parse, phoneField, todayInPark } from '../validate.js';
 
@@ -37,6 +37,8 @@ export function serializeBooking(b, items) {
     payment: describePayment(b),
     cancel_reason: b.cancel_reason,
     created_at: b.created_at,
+    checked_in_at: b.checked_in_at,
+    gate_collected_inr: b.gate_collected_inr,
   };
 }
 
@@ -74,7 +76,7 @@ router.post('/', asyncHandler(async (req, res) => {
 
   const booking = await tx(async (db) => {
     // Serialise bookings for the same visit date so capacity checks cannot race.
-    await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`visit:${body.visit_date}`]);
+    await lockDate(db, body.visit_date);
 
     const { rows: types } = await db.query(
       'SELECT * FROM ticket_types WHERE id = ANY($1::int[]) AND is_active', [ids]);
@@ -177,14 +179,18 @@ router.post('/:reference/payment', asyncHandler(async (req, res) => {
   }
 
   const result = resolvePayment(body.mode, body.demo_outcome);
-  // Single guarded UPDATE: only an unpaid, still-pending booking can be paid, so a
-  // double click or a replayed request cannot change a finished booking.
-  const upd = await query(
-    `UPDATE bookings SET payment_mode = $1, payment_status = $2, status = $3, updated_at = now()
-     WHERE reference = $4 AND user_id = $5 AND status = 'PENDING' AND payment_status IN ('PENDING','SIMULATED_FAILED')
-     RETURNING id`,
-    [body.mode, result.payment_status, result.booking_status, req.params.reference, req.user.id]);
-  if (!upd.rows[0]) throw conflict('NOT_PAYABLE', 'This booking can no longer be paid or changed.');
+  // Guarded UPDATE: only an unpaid, still-pending booking can be paid, so a double
+  // click or a replayed request cannot change a finished booking.
+  await tx(async (db) => {
+    await lockDate(db, current.visit_date);
+    if (result.booking_status === 'CONFIRMED') await assertStillAvailable(db, current.id, current.visit_date);
+    const upd = await db.query(
+      `UPDATE bookings SET payment_mode = $1, payment_status = $2, status = $3, updated_at = now()
+       WHERE id = $4 AND status = 'PENDING' AND payment_status IN ('PENDING','SIMULATED_FAILED')
+       RETURNING id`,
+      [body.mode, result.payment_status, result.booking_status, current.id]);
+    if (!upd.rows[0]) throw conflict('NOT_PAYABLE', 'This booking can no longer be paid or changed.');
+  });
 
   res.json({ booking: await fetchOwn({ query }, req.params.reference, req.user.id) });
 }));
@@ -196,6 +202,7 @@ router.post('/:reference/cancel-request', asyncHandler(async (req, res) => {
   if (current.visit_date < todayInPark(config.parkTimezone)) {
     throw conflict('VISIT_DATE_PASSED', 'Past bookings cannot be cancelled.');
   }
+  if (current.checked_in_at) throw conflict('ALREADY_CHECKED_IN', 'This booking has already been used at the gate.');
 
   if (current.status === 'PENDING') {
     // Nothing is confirmed yet, so cancel straight away.

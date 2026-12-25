@@ -4,6 +4,8 @@ A theme park website and booking platform: attraction discovery, ticket booking,
 
 > **Payments are demonstrations only.** There is no payment gateway anywhere in this project. UPI, Credit Card and Debit Card are simulated and clearly labelled *DEMO MODE — NO REAL MONEY WILL BE CHARGED.* Only **Pay at Park** is a real workflow, and it collects nothing online. See [Demo payment explanation](#demo-payment-explanation).
 
+**New here? Read [START-HERE.md](START-HERE.md).**
+
 ## Contents
 1. [Features](#features) · 2. [Stack](#technology-stack) · 3. [Architecture](#architecture) · 4. [Local development](#installation-and-local-development) · 5. [Environment variables](#environment-variables) · 6. [Database](#database-setup-and-migration) · 7. [API](#api-documentation) · 8. [Demo payments](#demo-payment-explanation) · 9. [Testing](#testing) · 10. [Deployment](#deployment) · 11. [Images](#adding-photography) · 12. [ZIP contents](#zip-contents)
 
@@ -14,6 +16,10 @@ A theme park website and booking platform: attraction discovery, ticket booking,
 - **Four payment modes:** UPI, Credit Card, Debit Card (all simulated) and Pay at Park.
 - **Accounts:** register, sign in, sign out, bcrypt-hashed passwords, profile, booking history, booking details, cancellation requests, password change (signs out other devices).
 - **Admin dashboard:** statistics from real records, booking search/filter/status management (including cancellation approval), attraction and category CRUD, ticket price/package/availability management, customer list with booking history and account disabling.
+- **Visitor dashboard:** next visit, visit count, live ride status.
+- **Staff dashboard:** daily arrivals, search, gate check-in (records Pay at Park collection), open or close rides.
+- **Maintenance board:** report faults, assign, start and resolve jobs; a job can close its ride until resolved.
+- **Team (admin):** create, change and disable staff and maintenance accounts.
 - **Mobile:** a separate app-style interface below 768 px with a fixed five-tab bar (Home, Explore, Attractions, My Bookings, Profile), safe-area support, bottom sheets, sticky booking bar and splash screen.
 - **PWA:** manifest, icons (including maskable and Apple touch), service worker, offline page, standalone display, install prompt on Android Chrome and install instructions on iOS Safari.
 
@@ -119,6 +125,16 @@ Base path `/api`. Errors: `{ "error": { "code", "message", "details?" } }`. Mone
 | `GET/POST /admin/ticket-types` · `PUT/DELETE /admin/ticket-types/:id` | admin | Prices, packages, availability |
 | `GET /admin/customers` · `GET/PATCH /admin/customers/:id` | admin | Customers; `PATCH {is_active}` |
 
+### Operations endpoints
+| Method & path | Roles | Description |
+|---|---|---|
+| `GET /ops/arrivals?date&search` | staff, admin | Arrivals and gate totals |
+| `POST /ops/bookings/:reference/check-in` `{payment_collected?}` | staff, admin | Visit day only, once |
+| `GET /ops/rides` · `PATCH /ops/rides/:id` `{status}` | staff, maintenance, admin | `OPEN` or `CLOSED` |
+| `GET /ops/tickets` · `POST /ops/tickets` | staff, maintenance, admin | View and report jobs |
+| `PATCH /ops/tickets/:id` | maintenance, admin | Status, priority, assignee, fix note |
+| `GET/POST /admin/team` · `PATCH /admin/team/:id` | admin | Team accounts |
+
 ## Demo payment explanation
 - **UPI, Credit Card, Debit Card:** the visitor sees a realistic form and a processing animation, and chooses whether to simulate success or failure. Card number, expiry, CVV, name and UPI ID are validated **in the browser only** and cleared on submit. The API receives just `mode` and `demo_outcome`, and the schema rejects anything else.
 - **Statuses:** `PENDING`, `SIMULATED_SUCCESS`, `SIMULATED_FAILED`, `PAY_AT_PARK`. A database `CHECK` constraint makes `PAID` impossible, and the tables have no card or UPI columns.
@@ -129,7 +145,7 @@ Base path `/api`. Errors: `{ "error": { "code", "message", "details?" } }`. Mone
 
 ## Testing
 ```bash
-# Backend: 33 integration tests against a real PostgreSQL database (it DROPS and recreates the public schema, so use a throwaway DB)
+# Backend: 39 integration tests against a real PostgreSQL database (it DROPS and recreates the public schema, so use a throwaway DB)
 createdb adventure_test
 TEST_DATABASE_URL=postgres://localhost/adventure_test DATABASE_URL=postgres://localhost/adventure_test npm --prefix backend test
 
@@ -139,6 +155,8 @@ pip install playwright && playwright install chromium
 npm --prefix frontend run build && (cd frontend && npx vite preview --port 5173 &)   # API running on :4000 against the E2E database
 E2E_DB=postgres://localhost/adventure_e2e frontend/e2e/reset.sh      # clean state; never run on real data
 E2E_ADMIN_EMAIL=you@example.com E2E_ADMIN_PASSWORD='the-admin-password-you-seeded' python3 frontend/e2e/e2e.py ./screenshots
+# dashboards (run after another reset on a freshly seeded database):
+E2E_ADMIN_EMAIL=you@example.com E2E_ADMIN_PASSWORD='...' python3 frontend/e2e/dashboards.py ./screenshots
 ```
 The backend tests cover authentication, authorisation (customer vs admin vs anonymous), ownership isolation, server-side pricing, validation, weekday/weekend rules, concurrency-safe availability, all payment modes and their failure paths, refusal of card data, cancellation flow, admin operations and security headers.
 
@@ -148,10 +166,10 @@ The backend tests cover authentication, authorisation (customer vs admin vs anon
 **Frontend (Vercel):** import the repo with root directory `frontend`, framework Vite, and set `VITE_API_URL` to the Render service URL. `vercel.json` provides SPA rewrites, caching and security headers. Before launch, replace `YOUR-VERCEL-DOMAIN` in `frontend/public/robots.txt` and `sitemap.xml`.
 
 ## Adding photography
-Photography is bundled in `frontend/public/images/` (see `CREDITS.md` there). Every image slot loads `/images/<key>.webp` and falls back to a designed illustration when the file is missing. Phones use the portrait `<key>-800.webp` when present. To replace the images, add WebP files to `frontend/public/images/` using these keys (optionally with a smaller `<key>-800.webp`): `hero`, `hero-2`, `about-1`, `aerial-1`, `night-1`, `water-world-1..3`, `adventure-1..2`, `extreme-1..2`, `family-1..2`, `horror-1..2`, `dining-1`, `events-1`. Use photos you own or have licensed. Park copy (hours, dining, events, contact) lives in `frontend/src/content.js` and is placeholder text to replace.
+No photographs are bundled (none could be licensed or downloaded while building this). Every image slot loads `/images/<key>.webp` and falls back to a designed illustration when the file is missing. To use real photos, add WebP or JPG files to `frontend/public/images/` using these keys (optionally with a smaller `<key>-800.webp`): `hero`, `hero-2`, `water-world-1..3`, `adventure-1..2`, `extreme-1..2`, `family-1..2`, `horror-1..2`, `dining-1`, `events-1`. Use photos you own or have licensed. Park copy (hours, dining, events, contact) lives in `frontend/src/content.js` and is placeholder text to replace.
 
 ## Security summary
 bcrypt password hashing (cost 12); JWT with per-user `token_version` (password change or account disable revokes sessions at once); server-side authorisation on every admin route; Zod strict schemas; parameterised SQL everywhere; rate limits (login 20 per 15 min, registration 20 per hour, general 600 per 15 min); CORS allow-list; helmet headers and a deny-all CSP on the API; React escapes output (no `dangerouslySetInnerHTML`); identical error for unknown email and wrong password; other customers' bookings return 404.
 
 ## ZIP contents
-`Adventure-World-Final-Project.zip` contains `backend/` (source, migrations, tests, `.env.example`), `frontend/` (source, PWA assets, e2e tests, `.env.example`, `vercel.json`), `scripts/` (database inspect, backup, migrate), `render.yaml`, `docs/`, and this README. It excludes `node_modules`, `dist`, `.env` files, backups and any credentials or customer data.
+The project ZIP contains `backend/` (source, migrations, tests, `.env.example`), `frontend/` (source, PWA assets, e2e tests, `.env.example`, `vercel.json`), `scripts/` (database inspect, backup, migrate), `render.yaml`, `docs/`, and this README. It excludes `node_modules`, `dist`, `.env` files, backups and any credentials or customer data.

@@ -8,9 +8,8 @@ import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
 import bookingRoutes from './routes/bookings.js';
 import adminRoutes from './routes/admin.js';
-import staffRoutes from './routes/staff.js';
-import maintenanceRoutes from './routes/maintenance.js';
-import meRoutes from './routes/me.js';
+import opsRoutes from './routes/ops.js';
+import teamRoutes from './routes/team.js';
 import { DEMO_BANNER, DEMO_RECEIPT_LABEL } from './payments.js';
 
 export function createApp() {
@@ -54,10 +53,9 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api', catalogRoutes);
   app.use('/api/bookings', bookingRoutes);
+  app.use('/api/admin/team', teamRoutes);
   app.use('/api/admin', adminRoutes);
-  app.use('/api/staff', staffRoutes);
-  app.use('/api/maintenance', maintenanceRoutes);
-  app.use('/api/me', meRoutes);
+  app.use('/api/ops', opsRoutes);
 
   app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown API route.' } }));
   app.use(errorHandler);
