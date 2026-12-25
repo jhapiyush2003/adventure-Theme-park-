@@ -40,8 +40,24 @@ function InstallBanner() {
   return null;
 }
 
+
+// Gives every table cell its column name so tables can turn into stacked cards on phones (CSS reads data-label).
+function useTableLabels() {
+  useEffect(() => {
+    const label = () => document.querySelectorAll('.table-wrap table').forEach((t) => {
+      const heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+      t.querySelectorAll('tbody tr').forEach((r) => [...r.children].forEach((c, i) => { const v = heads[i] || ''; if (c.dataset.label !== v) c.dataset.label = v; }));
+    });
+    label();
+    const mo = new MutationObserver(label);
+    mo.observe(document.getElementById('root') || document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+}
+
 export default function App() {
   const { ready } = useAuth();
+  useTableLabels();
   const [minSplash, setMinSplash] = useState(() => isStandalone());
   useEffect(() => { if (minSplash) { const t = setTimeout(() => setMinSplash(false), 900); return () => clearTimeout(t); } }, [minSplash]);
   if (!ready || minSplash) return <div className="splash" role="status" aria-label="Loading"><div><span className="brand">ADVENTURE <span>WORLD</span></span><div className="spinner" style={{ margin: '0 auto' }} /></div></div>;
