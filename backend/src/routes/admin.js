@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
-import { query } from '../db.js';
+import { query, tx } from '../db.js';
+import { assertStillAvailable, lockDate } from '../capacity.js';
 import { asyncHandler, badRequest, conflict, notFound } from '../errors.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { normalise, serializeBooking } from './bookings.js';
-import { parse, slugify, todayInPark } from '../validate.js';
+import { dateField, parse, slugify, todayInPark } from '../validate.js';
 
 const router = Router();
 router.use(requireAdmin);
@@ -82,8 +83,8 @@ router.get('/bookings', asyncHandler(async (req, res) => {
     if (!['UPI', 'CREDIT_CARD', 'DEBIT_CARD', 'PAY_AT_PARK'].includes(payment_mode)) throw badRequest('VALIDATION', 'Unknown payment mode.');
     add('b.payment_mode = ?', payment_mode);
   }
-  if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) add('b.visit_date >= ?', from);
-  if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) add('b.visit_date <= ?', to);
+  if (from) add('b.visit_date >= ?', parse(dateField, from));
+  if (to) add('b.visit_date <= ?', parse(dateField, to));
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
   const { rows: [{ count }] } = await query(`SELECT COUNT(*)::int AS count FROM bookings b ${w}`, params);
@@ -110,15 +111,30 @@ router.get('/bookings/:reference', asyncHandler(async (req, res) => {
 
 router.patch('/bookings/:reference/status', asyncHandler(async (req, res) => {
   const body = parse(z.object({ status: z.enum(BOOKING_STATUSES), note: z.string().trim().max(500).optional() }).strict(), req.body);
-  const { rows } = await query('SELECT id, status FROM bookings WHERE reference = $1', [req.params.reference]);
-  if (!rows[0]) throw notFound('Booking not found.');
-  if (!TRANSITIONS[rows[0].status].includes(body.status)) {
-    throw conflict('BAD_TRANSITION', `A ${rows[0].status} booking cannot be changed to ${body.status}.`);
-  }
-  await query(
-    `UPDATE bookings SET status = $1, updated_at = now(),
-       cancel_reason = COALESCE($2, cancel_reason)
-     WHERE id = $3`, [body.status, body.note ?? null, rows[0].id]);
+  const rows = await tx(async (db) => {
+    // FOR UPDATE: two admins clicking at once cannot both apply a change.
+    const found = await db.query(
+      `SELECT id, status, checked_in_at, to_char(visit_date,'YYYY-MM-DD') AS day FROM bookings WHERE reference = $1 FOR UPDATE`,
+      [req.params.reference]);
+    const current = found.rows[0];
+    if (!current) throw notFound('Booking not found.');
+    if (!TRANSITIONS[current.status].includes(body.status)) {
+      throw conflict('BAD_TRANSITION', `A ${current.status} booking cannot be changed to ${body.status}.`);
+    }
+    if (current.checked_in_at) throw conflict('ALREADY_CHECKED_IN', 'This booking has already been used at the gate.');
+    const confirmingPending = current.status === 'PENDING' && body.status === 'CONFIRMED';
+    if (confirmingPending) {
+      await lockDate(db, current.day);
+      await assertStillAvailable(db, current.id, current.day);
+    }
+    // A booking confirmed by hand has not been paid online, so it is due at the park.
+    await db.query(
+      `UPDATE bookings SET status = $1, updated_at = now(), cancel_reason = COALESCE($2, cancel_reason),
+         payment_mode = CASE WHEN $4 THEN 'PAY_AT_PARK' ELSE payment_mode END,
+         payment_status = CASE WHEN $4 THEN 'PAY_AT_PARK' ELSE payment_status END
+       WHERE id = $3`, [body.status, body.note ?? null, current.id, confirmingPending]);
+    return found.rows;
+  });
   const full = await query(
     `SELECT b.*, to_char(b.visit_date,'YYYY-MM-DD') AS visit_date_str FROM bookings b WHERE id = $1`, [rows[0].id]);
   const items = await query('SELECT ticket_type_id, name, unit_price_inr, quantity FROM booking_items WHERE booking_id = $1 ORDER BY id', [rows[0].id]);
@@ -145,7 +161,7 @@ const attractionSchema = z.object({
 
 router.get('/attractions', asyncHandler(async (_req, res) => {
   const { rows } = await query(
-    `SELECT a.*, c.name AS category_name, c.slug AS category_slug
+    `SELECT a.*, ride_status(a.id, a.operating_status) AS ride_status, c.name AS category_name, c.slug AS category_slug
      FROM attractions a JOIN categories c ON c.id = a.category_id ORDER BY c.sort_order, a.name`);
   res.json({ attractions: rows });
 }));
@@ -335,36 +351,6 @@ router.patch('/customers/:id', asyncHandler(async (req, res) => {
      RETURNING id, name, email, phone, is_active, created_at`, [body.is_active, id]);
   if (!rows[0]) throw notFound('Customer not found.');
   res.json({ customer: rows[0] });
-}));
-
-/* --------------------------- staff & role management --------------------------- */
-
-const ROLES = ['customer', 'staff', 'maintenance', 'admin'];
-
-router.get('/users', asyncHandler(async (req, res) => {
-  const params = []; const where = [];
-  if (ROLES.includes(req.query.role)) { params.push(req.query.role); where.push(`role = $${params.length}`); }
-  if (typeof req.query.search === 'string' && req.query.search.trim()) {
-    params.push(`%${req.query.search.trim().slice(0, 60).replace(/[%_\\]/g, '\\$&')}%`);
-    where.push(`(name ILIKE $${params.length} OR email ILIKE $${params.length})`);
-  }
-  const { rows } = await query(
-    `SELECT id, name, email, phone, role, is_active, created_at FROM users
-     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY (role = 'customer'), role, created_at DESC LIMIT 200`, params);
-  res.json({ users: rows });
-}));
-
-router.patch('/users/:id', asyncHandler(async (req, res) => {
-  const body = parse(z.object({ role: z.enum(ROLES).optional(), is_active: z.boolean().optional() }).strict(), req.body);
-  const id = Number(req.params.id) || 0;
-  if (id === req.user.id) throw conflict('SELF_CHANGE', 'You cannot change your own role or access.');
-  const { rows } = await query(
-    `UPDATE users SET role = COALESCE($1, role), is_active = COALESCE($2, is_active), token_version = token_version + 1
-     WHERE id = $3 RETURNING id, name, email, phone, role, is_active, created_at`,
-    [body.role ?? null, body.is_active ?? null, id]);
-  if (!rows[0]) throw notFound('User not found.');
-  res.json({ user: rows[0] });
 }));
 
 export default router;

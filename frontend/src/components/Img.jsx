@@ -10,13 +10,12 @@ const ZONES = {
   horror:  { sky: ['#0b0d18', '#3a2a4d'], land: '#050610', accent: '#8d79b8' },
   hero:    { sky: ['#0b1d33', '#d27a3c'], land: '#07111f', accent: '#f4d28b' },
   dining:  { sky: ['#3a1f12', '#c98b4a'], land: '#1d0f08', accent: '#f4d9a8' },
-  night:   { sky: ['#070a1c', '#4a2a6a'], land: '#04040e', accent: '#ffd27a' },
   events:  { sky: ['#1a1738', '#7a4fa0'], land: '#0c0a1e', accent: '#f0c0e8' },
   info:    { sky: ['#12324a', '#4f8aa8'], land: '#0a1e2e', accent: '#cfe6f0' },
 };
 const zoneOf = (key = '') => {
   const k = key.split('-')[0];
-  return ({ 'water': 'water', adventure: 'adventure', extreme: 'extreme', family: 'family', horror: 'horror', dining: 'dining', night: 'night', events: 'events', info: 'info' })[k] || 'hero';
+  return ({ 'water': 'water', adventure: 'adventure', extreme: 'extreme', family: 'family', horror: 'horror', dining: 'dining', events: 'events', info: 'info' })[k] || 'hero';
 };
 
 function Scene({ zone, seed }) {
@@ -38,26 +37,34 @@ function Scene({ zone, seed }) {
   );
 }
 
-export default function Img({ name = 'hero', alt = '', className = '', eager = false }) {
-  const [failed, setFailed] = useState(false);
-  // Phones get the portrait <key>-800.webp when it exists; a missing file falls back to the main image.
-  const [small, setSmall] = useState(true);
+// Tried in order; only the last failure shows the illustration.
+const sources = (name) => [
+  { src: `/images/${name}.webp`, srcSet: `/images/${name}-800.webp 800w, /images/${name}.webp 1600w` },
+  { src: `/images/${name}.webp` },
+  { src: `/images/${name}.jpg` },
+];
+
+function Photo({ name, alt, className, eager }) {
+  const [attempt, setAttempt] = useState(0);
   const zone = zoneOf(name);
   const seed = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const source = sources(name)[attempt];
   return (
     <div className={`img ${className}`} role={alt ? 'img' : undefined} aria-label={alt || undefined}>
-      {failed
+      {!source
         ? <Scene zone={zone} seed={seed} />
         : (
-          <picture>
-            {small && <source media="(max-width: 768px)" srcSet={`/images/${name}-800.webp`} type="image/webp" />}
-            <img
-              src={`/images/${name}.webp`}
-              alt="" loading={eager ? 'eager' : 'lazy'} decoding="async"
-              fetchpriority={eager ? 'high' : 'auto'} onError={() => (small ? setSmall(false) : setFailed(true))}
-            />
-          </picture>
+          <img
+            key={attempt} {...source} sizes={source.srcSet ? '(max-width: 800px) 100vw, 50vw' : undefined} alt=""
+            loading={eager ? 'eager' : 'lazy'} decoding="async" fetchpriority={eager ? 'high' : 'auto'}
+            onError={() => setAttempt((n) => n + 1)}
+          />
         )}
     </div>
   );
+}
+
+// The key resets the fallback state when the same component is given another photo.
+export default function Img({ name = 'hero', alt = '', className = '', eager = false }) {
+  return <Photo key={name} name={name} alt={alt} className={className} eager={eager} />;
 }

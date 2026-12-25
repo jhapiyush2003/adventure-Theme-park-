@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../auth.jsx';
 import { Icon } from './ui.jsx';
 import { CONTACT } from '../content.js';
+import { HOME, PANEL } from '../roles.js';
 
 export function DesktopLayout() {
   const { user, signOut } = useAuth(); const { pathname } = useLocation(); const nav = useNavigate();
@@ -18,8 +19,9 @@ export function DesktopLayout() {
         <Link to="/" className="brand">ADVENTURE <span>WORLD</span></Link>
         <nav className="nav-links" aria-label="Main">
           <NavLink to="/attractions">Attractions</NavLink><NavLink to="/visit">Plan your visit</NavLink><NavLink to="/book">Tickets</NavLink>
-          {user && <NavLink to="/dashboard">Dashboard</NavLink>}{user && <NavLink to="/account/bookings">My bookings</NavLink>}
-          {['staff', 'maintenance'].includes(user?.role) && <NavLink to={user.role === 'staff' ? '/staff' : '/maintenance'}>Operations</NavLink>}{user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
+          {user && <NavLink to="/dashboard">Dashboard</NavLink>}
+          {user && <NavLink to="/account/bookings">My bookings</NavLink>}
+          {PANEL[user?.role] && <NavLink to={HOME[user.role]}>{user.role === 'admin' ? 'Admin' : user.role === 'staff' ? 'Staff' : 'Maintenance'}</NavLink>}
         </nav>
         <div className="nav-actions">
           {user ? (<><Link className="btn btn-light btn-sm" to="/account">{user.name.split(' ')[0]}</Link><button className="btn btn-light btn-sm" onClick={() => { signOut(); nav('/'); }}>Sign out</button></>)
@@ -27,7 +29,7 @@ export function DesktopLayout() {
         </div>
       </div>
     </header>
-    <main id="main" key={pathname} className="page-in"><Outlet /></main>
+    <main id="main"><Outlet /></main>
     <footer className="site-footer" id="contact">
       <div className="container">
         <div className="footer-grid">

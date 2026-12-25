@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { api, fmtDate, inr } from '../api.js';
 import { ErrorBox, PageLoad, PayBadge, Sheet, StatusBadge, useDocTitle, useFetch, useIsMobile } from '../components/ui.jsx';
 import { MobileHeader } from '../components/Layout.jsx';
+import { parkToday } from '../roles.js';
 import { DEMO_BANNER } from './Payment.jsx';
 
 export function BookingDetail() {
@@ -14,7 +15,7 @@ export function BookingDetail() {
   if (loading && !data) return <PageLoad />;
   if (loadErr) return <div className="container page-body"><ErrorBox error={loadErr} /><Link className="btn btn-ghost" to="/account/bookings">My bookings</Link></div>;
   const b = data.booking; const p = b.payment;
-  const cancellable = ['PENDING', 'CONFIRMED'].includes(b.status);
+  const cancellable = ['PENDING', 'CONFIRMED'].includes(b.status) && !b.checked_in_at;
   async function cancel() {
     setBusy(true); setError(null);
     try { await api(`/bookings/${reference}/cancel-request`, { method: 'POST', body: reason.trim() ? { reason: reason.trim() } : {} }); setSheet(false); setTick((t) => t + 1); }
@@ -35,7 +36,7 @@ export function BookingDetail() {
     {p.receipt && <div className="receipt" style={{ marginBottom: 16 }}><b>{p.receipt.label}</b><p style={{ margin: '8px 0 0', fontSize: '.9rem' }}>Reference {p.receipt.booking_reference} · {inr(p.receipt.amount_inr)} · {p.receipt.mode.replace('_', ' ')} · {p.receipt.outcome === 'SIMULATED_SUCCESS' ? 'Simulated success' : 'Simulated failure'}<br />Simulation only. No transaction took place.</p></div>}
     {b.status === 'CANCELLATION_REQUESTED' && <div className="alert alert-ok">Your cancellation request has been sent. We will confirm it shortly.</div>}
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}><button className="btn btn-ghost" onClick={() => window.print()}>Print</button>
-      {cancellable && b.visit_date >= new Date().toISOString().slice(0, 10) && <button className="btn btn-ghost" onClick={() => setSheet(true)}>{b.status === 'PENDING' ? 'Cancel booking' : 'Request cancellation'}</button>}
+      {cancellable && b.visit_date >= parkToday() && <button className="btn btn-ghost" onClick={() => setSheet(true)}>{b.status === 'PENDING' ? 'Cancel booking' : 'Request cancellation'}</button>}
       <Link className="btn btn-dark" to="/account/bookings">All bookings</Link></div>
     {mobile ? <Sheet open={sheet} onClose={() => setSheet(false)} title="Cancel this booking?">{cancelForm}</Sheet>
       : sheet && <div className="modal-back" onClick={() => setSheet(false)}><div className="modal" role="dialog" aria-modal="true" aria-label="Cancel booking" onClick={(e) => e.stopPropagation()}><h3>Cancel this booking?</h3>{cancelForm}</div></div>}

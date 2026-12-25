@@ -1,8 +1,8 @@
 /* Adventure World service worker.
    - Never touches /api (bookings and payments must always be live).
-   - Hashed build assets and images: cache-first.
+   - Hashed build assets and icons: cache-first. Photos: network-first.
    - Page navigations: network-first, falling back to the offline page. */
-const VERSION = 'aw-v1';
+const VERSION = 'aw-v2';
 const SHELL = ['/offline.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon.svg'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -19,9 +19,13 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/') || url.pathname.startsWith('/icons/')) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+    const fresh = fetch(req).then((res) => {
+      if (res.ok && !(res.headers.get('content-type') || '').startsWith('text/html')) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
       return res;
-    })));
+    });
+    // Build files are hashed and never change. Photos can be replaced, so ask the network first.
+    e.respondWith(url.pathname.startsWith('/images/')
+      ? fresh.catch(() => caches.match(req))
+      : caches.match(req).then((hit) => hit || fresh));
   }
 });

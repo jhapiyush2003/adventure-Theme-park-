@@ -31,6 +31,10 @@ export function errorHandler(err, req, res, _next) {
   if (err?.code === '23503') {
     return res.status(409).json({ error: { code: 'IN_USE', message: 'This record is referenced by other records.' } });
   }
+  // Postgres "data exception" (number out of range, impossible date): the input was bad.
+  if (typeof err?.code === 'string' && err.code.startsWith('22')) {
+    return res.status(400).json({ error: { code: 'VALIDATION', message: 'One of the values is not valid.' } });
+  }
   console.error('[error]', err);
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong on our side.' } });
 }

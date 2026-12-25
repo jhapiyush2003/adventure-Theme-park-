@@ -53,7 +53,7 @@ with sync_playwright() as p:
     page.on('request', lambda r: requests_seen.append((r.method, r.url, r.post_data or '')))
 
     # ---- public pages
-    page.goto(BASE + '/'); expect(page.locator('h1')).to_contain_text('EXTRAORDINARY')
+    page.goto(BASE + '/'); expect(page.locator('h1')).to_contain_text('expedition')
     check('home hero renders', True); page.wait_for_timeout(1200); page.screenshot(path=f'{SHOTS}/desktop-home.png')
     page.screenshot(path=f'{SHOTS}/desktop-home-full.png', full_page=True)
     page.goto(BASE + '/attractions'); expect(page.locator('.attr-card').first).to_be_visible()

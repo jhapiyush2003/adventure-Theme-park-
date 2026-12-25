@@ -4,13 +4,13 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorBox, useDocTitle, useIsMobile } from '../components/ui.jsx';
 import { MobileHeader } from '../components/Layout.jsx';
+import { HOME, PANEL } from '../roles.js';
 
-export function RequireAuth({ children, admin, roles }) {
+export function RequireAuth({ children, roles }) {
   const { user, ready } = useAuth(); const loc = useLocation();
   if (!ready) return <div className="page-load"><div className="spinner" /></div>;
   if (!user) return <Navigate to="/login" replace state={{ next: loc.pathname }} />;
-  if (admin && user.role !== 'admin') return <Navigate to="/" replace />;
-  if (roles && user.role !== 'admin' && !roles.includes(user.role)) return <Navigate to="/" replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }
 
@@ -22,12 +22,13 @@ export function AuthPage({ mode }) {
   const isReg = mode === 'register'; useDocTitle(isReg ? 'Create account' : 'Sign in');
   const { signIn, register, user } = useAuth(); const nav = useNavigate(); const { state } = useLocation(); const mobile = useIsMobile();
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '' }); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
-  const next = state?.next || '/account';
-  if (user) return <Navigate to={next} replace />;
+  // Team members land on their own panel; visitors stay on their account page.
+  const home = (u) => state?.next || (u.role === 'customer' || u.role === 'admin' ? '/account' : HOME[u.role]);
+  if (user) return <Navigate to={home(user)} replace />;
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr(null);
-    try { if (isReg) await register({ name: f.name.trim(), email: f.email.trim(), password: f.password, ...(f.phone.trim() ? { phone: f.phone.trim() } : {}) }); else await signIn(f.email.trim(), f.password); nav(next, { replace: true }); }
+    try { const u = isReg ? await register({ name: f.name.trim(), email: f.email.trim(), password: f.password, ...(f.phone.trim() ? { phone: f.phone.trim() } : {}) }) : await signIn(f.email.trim(), f.password); nav(home(u), { replace: true }); }
     catch (e2) { setErr(e2); } finally { setBusy(false); }
   }
   const fe = err?.details || {};
@@ -56,7 +57,7 @@ export function Account() {
   async function savePw(e) { e.preventDefault(); setPwm(null); try { const r = await api('/auth/change-password', { method: 'POST', body: pw }); adoptSession(r); setPw({ current_password: '', new_password: '' }); setPwm({ ok: 'Password changed. Other devices have been signed out.' }); } catch (x) { setPwm({ err: x }); } }
   const body = (<div style={{ display: 'grid', gap: 20, maxWidth: 640 }}>
     <div className="card"><h3>{user.name}</h3><p className="muted" style={{ margin: 0 }}>{user.email}</p><div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
-      <Link className="btn btn-dark btn-sm" to="/dashboard">My dashboard</Link><Link className="btn btn-ghost btn-sm" to="/account/bookings">My bookings</Link>{['staff', 'admin'].includes(user.role) && <Link className="btn btn-ghost btn-sm" to="/staff">Staff desk</Link>}{['staff', 'maintenance', 'admin'].includes(user.role) && <Link className="btn btn-ghost btn-sm" to="/maintenance">Maintenance</Link>}{user.role === 'admin' && <Link className="btn btn-ghost btn-sm" to="/admin">Admin dashboard</Link>}
+      <Link className="btn btn-dark btn-sm" to="/account/bookings">My bookings</Link><Link className="btn btn-ghost btn-sm" to="/dashboard">My dashboard</Link>{PANEL[user.role] && <Link className="btn btn-ghost btn-sm" to={HOME[user.role]}>{PANEL[user.role]}</Link>}
       <button className="btn btn-ghost btn-sm" onClick={() => { signOut(); nav('/'); }}>Sign out</button></div></div>
     <form className="card" onSubmit={saveProfile}><h3>Profile</h3>{pm?.ok && <div className="alert alert-ok">{pm.ok}</div>}<ErrorBox error={pm?.err} />
       <Field id="an" label="Full name" value={p.name} onChange={(v) => setP({ ...p, name: v })} error={pm?.err?.details?.name} auto="name" /><Field id="ap" label="Phone" type="tel" value={p.phone} onChange={(v) => setP({ ...p, phone: v })} error={pm?.err?.details?.phone} auto="tel" />

@@ -8,12 +8,14 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(!tokenStore.get());
 
-  const signOut = useCallback(() => { tokenStore.clear(); setUser(null); }, []);
+  const signOut = useCallback(() => { tokenStore.clear(); setUser(null);
+    try { sessionStorage.removeItem('aw_booking_draft'); } catch { /* ignore */ }
+  }, []);
   useEffect(() => { setUnauthorizedHandler(signOut); }, [signOut]);
 
   useEffect(() => {
     if (!tokenStore.get()) return;
-    api('/auth/me').then((r) => setUser(r.user)).catch(() => tokenStore.clear()).finally(() => setReady(true));
+    api('/auth/me').then((r) => setUser(r.user)).catch((e) => { if (e.status === 401) tokenStore.clear(); }).finally(() => setReady(true));
   }, []);
 
   const value = useMemo(() => ({
