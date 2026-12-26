@@ -17,7 +17,7 @@ export const EVENTS = [
   { name: 'Group Days', text: 'Discounted entry for schools, offices and clubs of ten or more.' },
 ];
 export const VISIT = [
-  { h: 'Opening hours', t: 'Daily, 10:00 to 20:00. Last entry at 18:30.' },
+  { h: 'Opening hours', t: 'Monday to Friday, 10:00 am to 8:00 pm. Saturday and Sunday, 9:00 am to 9:00 pm.' },
   { h: 'Getting here', t: 'Free parking on site. Shuttle from the main city station every 30 minutes.' },
   { h: 'Accessibility', t: 'Step-free paths, accessible restrooms and wheelchair loans at Guest Services.' },
   { h: 'Know before you go', t: 'Bring ID for your booking reference. Lockers and lifejackets are free.' },
@@ -31,3 +31,6 @@ export const GALLERY = [
   { img: 'events-1', zone: 'Events', title: 'Fireworks over the lagoon', alt: 'Fireworks over the lagoon' },
 ];
 export const CONTACT = { email: 'support@adventureworld.example', phone: '+91 00000 00000', address: 'Adventure World, Park Road (update in src/content.js)' };
+
+/* Park opening hours: one place to change them. */
+export const HOURS = { short: 'Mon to Fri 10 am – 8 pm · Sat and Sun 9 am – 9 pm', weekdays: '10:00 am – 8:00 pm', weekend: '9:00 am – 9:00 pm' };
