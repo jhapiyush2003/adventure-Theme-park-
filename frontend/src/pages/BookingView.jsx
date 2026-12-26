@@ -54,5 +54,5 @@ export function MyBookings() {
       <div className="muted" style={{ marginTop: 6 }}>{fmtDate(b.visit_date)} · {b.items.reduce((s, i) => s + i.quantity, 0)} tickets · <b style={{ color: 'var(--ink)' }}>{inr(b.total_inr)}</b></div></Link>));
   const content = (<><ErrorBox error={error} />{loading && !data ? <PageLoad /> : list.length === 0 && !error ? <div className="card center"><p>You have no bookings yet.</p><Link className="btn btn-primary" to="/book">Book tickets</Link></div> : rows}</>);
   return mobile ? (<><MobileHeader title="My Bookings" /><div className="m-pad">{content}</div></>)
-    : (<><div className="page-hero"><div className="container"><div className="eyebrow">Account</div><h1>My bookings</h1></div></div><div className="container page-body" style={{ maxWidth: 860 }}>{content}</div></>);
+    : (<><div className="page-hero"><div className="container"><div className="eyebrow">Account</div><h1>My bookings</h1></div></div><div className="container page-body" style={{ maxWidth: 1280 }}>{content}</div></>);
 }
