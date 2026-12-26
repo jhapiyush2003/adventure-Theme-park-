@@ -5,7 +5,7 @@ import { Parallax, RiseText } from '../components/motion.jsx';
 import { Reveal, useDocTitle, useFetch } from '../components/ui.jsx';
 import { CONTACT, EVENTS, VISIT, ZONES } from '../content.js';
 import Gallery from '../components/Gallery.jsx';
-import { AboutScene, DiningScene, FamilyScene, Ribbon, SignatureScene, TicketScene, ZoneList } from './HomeScenes.jsx';
+import { AboutScene, DiningScene, FilmReel, FamilyScene, Ribbon, SignatureScene, TicketScene, ZoneList } from './HomeScenes.jsx';
 
 export default function Home() {
   useDocTitle('');
@@ -30,6 +30,7 @@ export default function Home() {
 
     <Ribbon />
     <AboutScene />
+    <FilmReel />
     <SignatureScene featured={featured} />
 
     {/* 4. Thrill rides: full-bleed dark, oversized type */}
