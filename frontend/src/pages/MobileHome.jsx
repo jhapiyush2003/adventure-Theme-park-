@@ -41,34 +41,40 @@ const EVENT_IMG = ['night-1', 'water-world-1', 'family-1'];
 /* Shared guide sections (dining, events, visitor information, booking call-to-action). */
 function GuideSections() {
   return (<>
-    <section className="g-sec g-dark" id="dining">
+    <section className="g-sec g-dark g-wide" id="dining">
       <div className="g-wrap">
-        <Reveal><div className="eyebrow gold">Food and dining</div><h2>Eat well between rides</h2></Reveal>
-        <div className="g-dining">
-          <Reveal className="g-dining-img"><Img name="dining-1" alt="" /></Reveal>
-          <Reveal><ol className="menu">{DINING.map((d, i) => <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>)}</ol></Reveal>
+        <Reveal className="gw-head"><div><div className="eyebrow gold">Food and dining</div><h2>Eat well between rides</h2></div>
+          <p>Three places to sit down, cool off and refuel, all inside the park.</p></Reveal>
+        <div className="gw-dining">
+          <Reveal className="gw-dining-main"><Img name="dining-1" alt="Evening dining on the boardwalk" /><span className="gw-tag">Open all day</span></Reveal>
+          <div className="gw-dining-side">
+            <Reveal className="gw-dining-alt"><Img name="dining-2" alt="" /></Reveal>
+            <ol className="menu">{DINING.map((d, i) => <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>)}</ol>
+          </div>
         </div>
       </div>
     </section>
 
-    <section className="g-sec" id="events">
+    <section className="g-sec g-wide" id="events">
       <div className="g-wrap">
-        <Reveal><div className="eyebrow">Events and experiences</div><h2>Something on every week</h2></Reveal>
-      </div>
-      <div className="ev-rail">
-        {EVENTS.map((e, i) => (
-          <article className="ev-card" key={e.name}>
-            <Img name={EVENT_IMG[i % EVENT_IMG.length]} />
-            <div className="ev-body"><h3>{e.name}</h3><p>{e.text}</p></div>
-          </article>
-        ))}
+        <Reveal className="gw-head"><div><div className="eyebrow">Events and experiences</div><h2>Something on every week</h2></div>
+          <p>Evenings, weekends and group days, planned around the rides.</p></Reveal>
+        <div className="gw-events">
+          {EVENTS.map((e, i) => (
+            <Reveal as="article" className="ev-card" key={e.name}>
+              <Img name={EVENT_IMG[i % EVENT_IMG.length]} />
+              <div className="ev-body"><span className="ev-n">0{i + 1}</span><h3>{e.name}</h3><p>{e.text}</p></div>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
 
-    <section className="g-sec g-cream" id="visit">
+    <section className="g-sec g-cream g-wide" id="visit">
       <div className="g-wrap">
-        <Reveal><div className="eyebrow">Visitor information</div><h2>Plan your visit</h2></Reveal>
-        <Reveal className="g-info">{VISIT.map((v) => <div className="g-info-item" key={v.h}><h3>{v.h}</h3><p>{v.t}</p></div>)}</Reveal>
+        <Reveal className="gw-head"><div><div className="eyebrow">Visitor information</div><h2>Plan your visit</h2></div>
+          <p>Hours, parking, access and what to bring.</p></Reveal>
+        <div className="gw-info">{VISIT.map((v, i) => <Reveal className="g-info-item" key={v.h}><span className="gi-n">0{i + 1}</span><h3>{v.h}</h3><p>{v.t}</p></Reveal>)}</div>
       </div>
     </section>
 
@@ -84,7 +90,8 @@ function GuideHero({ img, eyebrow, title, text }) {
   return (
     <section className="g-hero">
       <Img name={img} eager alt="" />
-      <div className="g-hero-in"><div className="eyebrow gold">{eyebrow}</div><h1>{title}</h1><p>{text}</p></div>
+      <div className="g-hero-in"><div className="eyebrow gold">{eyebrow}</div><h1>{title}</h1><p>{text}</p>
+        <div className="g-hero-meta"><span><b>Mon to Fri</b>{HOURS.weekdays}</span><span><b>Sat and Sun</b>{HOURS.weekend}</span><Link className="btn btn-primary" to="/book">Book tickets</Link></div></div>
     </section>
   );
 }
