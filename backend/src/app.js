@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
 import bookingRoutes from './routes/bookings.js';
 import adminRoutes from './routes/admin.js';
+import financeRoutes from './routes/finance.js';
 import staffRoutes from './routes/staff.js';
 import maintenanceRoutes from './routes/maintenance.js';
 import meRoutes from './routes/me.js';
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api', catalogRoutes);
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/admin/finance', financeRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/maintenance', maintenanceRoutes);
   app.use('/api/me', meRoutes);

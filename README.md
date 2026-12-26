@@ -116,8 +116,12 @@ Base path `/api`. Errors: `{ "error": { "code", "message", "details?" } }`. Mone
 | `GET /admin/bookings?search&status&payment_status&payment_mode&from&to&page` · `GET /admin/bookings/:reference` · `PATCH /admin/bookings/:reference/status` | admin | Manage bookings |
 | `GET/POST /admin/attractions` · `PUT/DELETE /admin/attractions/:id` | admin | Attraction CRUD |
 | `POST /admin/categories` · `PUT/DELETE /admin/categories/:id` | admin | Category CRUD |
+| `GET /admin/finance/summary · /transactions · /export.csv · /maintenance · /incidents · /audit-log`, `POST` transactions/maintenance/incidents, `PATCH` void/complete | admin | Finance dashboard, see docs/FINANCE_DASHBOARD.md |
 | `GET/POST /admin/ticket-types` · `PUT/DELETE /admin/ticket-types/:id` | admin | Prices, packages, availability |
 | `GET /admin/customers` · `GET/PATCH /admin/customers/:id` | admin | Customers; `PATCH {is_active}` |
+
+## Finance dashboard
+Admin-only business intelligence at `/admin/overview`, `/admin/revenue`, `/admin/expenses`, `/admin/maintenance`, `/admin/profit-loss`, `/admin/reports`. Migrations `003` and `004` add its tables additively; run `npm run migrate` on deploy (existing data is untouched). Revenue comes only from posted ledger entries, never from simulated booking payments. Details: `docs/FINANCE_DASHBOARD.md`.
 
 ## Demo payment explanation
 - **UPI, Credit Card, Debit Card:** the visitor sees a realistic form and a processing animation, and chooses whether to simulate success or failure. Card number, expiry, CVV, name and UPI ID are validated **in the browser only** and cleared on submit. The API receives just `mode` and `demo_outcome`, and the schema rejects anything else.
@@ -129,7 +133,7 @@ Base path `/api`. Errors: `{ "error": { "code", "message", "details?" } }`. Mone
 
 ## Testing
 ```bash
-# Backend: 33 integration tests against a real PostgreSQL database (it DROPS and recreates the public schema, so use a throwaway DB)
+# Backend: 51 integration tests (incl. finance) against a real PostgreSQL database (it DROPS and recreates the public schema, so use a throwaway DB)
 createdb adventure_test
 TEST_DATABASE_URL=postgres://localhost/adventure_test DATABASE_URL=postgres://localhost/adventure_test npm --prefix backend test
 

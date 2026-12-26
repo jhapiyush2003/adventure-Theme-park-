@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { DesktopLayout, MobileLayout } from './components/Layout.jsx';
 import { PageLoad, useDocTitle, useIsMobile } from './components/ui.jsx';
@@ -18,6 +18,8 @@ const O = (n) => lazy(() => import('./pages/Ops.jsx').then((m) => ({ default: m[
 const OpsLayout = O('OpsLayout'), StaffDesk = O('StaffDesk'), RideControl = O('RideControl'), MaintenanceBoard = O('MaintenanceBoard'), AdminUsers = O('AdminUsers');
 const A = (n) => lazy(() => import('./pages/Admin.jsx').then((m) => ({ default: m[n] })));
 const AdminLayout = A('AdminLayout'), Dashboard = A('Dashboard'), AdminBookings = A('AdminBookings'), AdminAttractions = A('AdminAttractions'), AdminTickets = A('AdminTickets'), AdminCustomers = A('AdminCustomers');
+const F = (n) => lazy(() => import('./pages/AdminFinance.jsx').then((m) => ({ default: m[n] })));
+const FinanceOverview = F('FinanceOverview'), FinanceRevenue = F('FinanceRevenue'), FinanceExpenses = F('FinanceExpenses'), FinanceProfitLoss = F('FinanceProfitLoss'), FinanceMaintenance = F('FinanceMaintenance'), FinanceIncidents = F('FinanceIncidents'), FinanceReports = F('FinanceReports'), FinanceAuditLog = F('FinanceAuditLog');
 
 function Shell() { return useIsMobile() ? <MobileLayout /> : <DesktopLayout />; }
 function HomeSwitch() { return useIsMobile() ? <MobileHome /> : <Home />; }
@@ -89,6 +91,11 @@ export default function App() {
         <Route path="admin" element={<RequireAuth admin><AdminLayout /></RequireAuth>}>
           <Route index element={<Dashboard />} /><Route path="bookings" element={<AdminBookings />} /><Route path="attractions" element={<AdminAttractions />} />
           <Route path="tickets" element={<AdminTickets />} /><Route path="customers" element={<AdminCustomers />} /><Route path="users" element={<AdminUsers />} />
+          {/* Finance area: backend also enforces the admin role on every /api/admin/finance call */}
+          <Route path="overview" element={<FinanceOverview />} /><Route path="finance" element={<FinanceOverview />} /><Route path="revenue" element={<FinanceRevenue />} />
+          <Route path="expenses" element={<FinanceExpenses />} /><Route path="maintenance" element={<FinanceMaintenance />} /><Route path="profit-loss" element={<FinanceProfitLoss />} />
+          <Route path="reports" element={<FinanceReports />} /><Route path="incidents" element={<FinanceIncidents />} /><Route path="audit-log" element={<FinanceAuditLog />} />
+          {['revenue', 'expenses', 'maintenance', 'profit-loss', 'reports', 'incidents', 'audit-log'].map((x) => <Route key={x} path={`finance/${x}`} element={<Navigate to={`/admin/${x}`} replace />} />)}
         </Route>
       </Routes>
     </Suspense>
