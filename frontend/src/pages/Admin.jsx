@@ -5,7 +5,7 @@ import { ErrorBox, PageLoad, PayBadge, StatusBadge, useDocTitle, useFetch } from
 
 export function AdminLayout() {
   useDocTitle('Admin');
-  const L = [['/admin', 'Dashboard', true], ['/admin/bookings', 'Bookings'], ['/admin/attractions', 'Attractions'], ['/admin/tickets', 'Tickets'], ['/admin/customers', 'Customers'], ['/admin/users', 'Staff & roles'], ['/staff', 'Staff desk'], ['/maintenance', 'Maintenance']];
+  const L = [['/admin', 'Dashboard', true], ['/admin/bookings', 'Bookings'], ['/admin/attractions', 'Attractions'], ['/admin/tickets', 'Tickets'], ['/admin/customers', 'Customers'], ['/admin/users', 'Staff & roles'], ['/admin/overview', 'Business overview'], ['/admin/revenue', 'Revenue'], ['/admin/expenses', 'Expenses'], ['/admin/maintenance', 'Ride maintenance costs'], ['/admin/profit-loss', 'Profit & loss'], ['/admin/incidents', 'Loss & incidents'], ['/admin/reports', 'Financial reports'], ['/admin/audit-log', 'Finance audit log'], ['/staff', 'Staff desk'], ['/maintenance', 'Maintenance']];
   return (<div className="admin"><nav className="admin-side" aria-label="Admin"><div className="brand" style={{ padding: '4px 14px 18px', display: 'block' }}>ADVENTURE <span>WORLD</span></div>
     {L.map(([to, l, end]) => <NavLink key={to} to={to} end={end}>{l}</NavLink>)}<Link to="/" style={{ marginTop: 20 }}>← Back to site</Link></nav>
     <main className="admin-main" id="main"><Outlet /></main></div>);
@@ -16,7 +16,7 @@ export function Dashboard() {
   if (loading) return <PageLoad />; if (error) return <ErrorBox error={error} />;
   const B = s.bookings, P = s.payments;
   const T = ({ v, l, demo }) => <div className={`stat ${demo ? 'demo' : ''}`}><b>{v}</b><span>{l}</span></div>;
-  return (<><h1>Dashboard</h1>
+  return (<><h1>Dashboard</h1><p><Link className="btn btn-primary" to="/admin/finance">Open business intelligence &amp; financial dashboard →</Link></p>
     <div className="stat-grid"><T v={B.total} l="Total bookings" /><T v={B.confirmed} l="Confirmed" /><T v={B.pending} l="Pending" /><T v={B.cancelled} l="Cancelled" /><T v={B.cancellation_requests} l="Cancellation requests" /><T v={B.upcoming_visits} l="Upcoming visits" /><T v={s.customers} l="Customers" /><T v={s.attractions} l="Active attractions" /></div>
     <h2 style={{ fontSize: '1.7rem' }}>Recorded payments</h2>
     <div className="stat-grid"><T v={inr(P.real_online_payments_collected_inr)} l="Real online payments collected (this demo has no payment gateway)" />
