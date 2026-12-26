@@ -5,14 +5,12 @@ import { Parallax, RiseText } from '../components/motion.jsx';
 import { Reveal, useDocTitle, useFetch } from '../components/ui.jsx';
 import { CONTACT, EVENTS, VISIT, ZONES } from '../content.js';
 import Gallery from '../components/Gallery.jsx';
-import { AboutScene, DiningScene, FilmReel, FamilyScene, Ribbon, SignatureScene, TicketScene, ZoneList } from './HomeScenes.jsx';
+import { AboutScene, DiningScene, FilmReel, FiveWorlds, Ribbon, SignatureScene, TicketScene } from './HomeScenes.jsx';
 
 export default function Home() {
   useDocTitle('');
   const { data } = useFetch(() => api('/attractions?featured=true', { auth: false }), []);
   const featured = data?.attractions || [];
-  const extreme = ZONES.find((z) => z.slug === 'extreme-adventure');
-  const water = ZONES.find((z) => z.slug === 'water-world');
   const horror = ZONES.find((z) => z.slug === 'mystery-horror');
 
   return (<>
@@ -33,27 +31,7 @@ export default function Home() {
     <FilmReel />
     <SignatureScene featured={featured} />
 
-    {/* 4. Thrill rides: full-bleed dark, oversized type */}
-    <section className="zone-full thrill" id="extreme-adventure">
-      <Parallax speed={0.1} className="zone-bg"><Img name={extreme.img.replace('-1', '-2')} alt="" /></Parallax>
-      <div className="container zone-inner">
-        <Reveal><div className="eyebrow gold">Thrill rides</div><h2 className="mega">{extreme.name}</h2>
-          <p className="lead">Launches, drops and inversions for guests who measure a day by their heart rate.</p>
-          <ZoneList slug={extreme.slug} /><Link className="btn btn-primary" to={`/attractions?category=${extreme.slug}`}>Explore thrill rides</Link></Reveal>
-      </div>
-    </section>
-
-    {/* 5. Water adventure world: glass panel over wide image */}
-    <section className="zone-full water" id="water-world">
-      <Parallax speed={0.1} className="zone-bg"><Img name="water-world-2" alt="" /></Parallax>
-      <div className="container zone-inner right">
-        <Reveal className="glass"><div className="eyebrow gold">Water adventure world</div><h2>{water.name}</h2>
-          <p>Ride the wave pool, race down the slides or drift around the park on a lazy river. Lifejackets are free for all guests.</p>
-          <ZoneList slug={water.slug} /><Link className="btn btn-light" to={`/attractions?category=${water.slug}`}>Explore Water World</Link></Reveal>
-      </div>
-    </section>
-
-    <FamilyScene />
+    <FiveWorlds />
     <DiningScene />
 
     {/* 8. Nighttime experiences: dark, glowing */}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
@@ -115,37 +115,82 @@ export function SignatureScene({ featured }) {
   );
 }
 
-function ZoneTile({ zone, img, kicker, text }) {
-  return (
-    <Reveal className="fam-tile">
-      <Parallax speed={0.05}><Img name={img} alt="" /></Parallax>
-      <span className="shade" aria-hidden="true" />
-      <div className="body">
-        <span className="cat">{kicker}</span>
-        <h3>{zone.name}</h3>
-        <p>{text}</p>
-        <ZoneList slug={zone.slug} />
-        <Link className="btn btn-light" to={`/attractions?category=${zone.slug}`}>Explore {zone.name}</Link>
-      </div>
-    </Reveal>
-  );
-}
+/* The five worlds: one pinned, scroll-driven stage. Scrolling changes zone; the photograph, tint, title and
+   ride list change with it. On tablets and below (or if pinning is not wanted) the zones simply stack. */
+const WORLDS = [
+  { slug: 'extreme-adventure', bg: 'extreme-2', inset: 'extreme-1', tint: '#d4573c', kicker: 'Thrill rides', text: 'Launches, drops and inversions for guests who measure a day by their heart rate.', alt: 'A roller coaster looping against a cloudy sky' },
+  { slug: 'water-world', bg: 'water-world-1', inset: 'water-world-3', tint: '#1f93b8', kicker: 'Water adventure world', text: 'Ride the wave pool, race down the slides or drift around the park on a lazy river. Lifejackets are free for all guests.', alt: 'Guests riding waves in the wave pool' },
+  { slug: 'family-entertainment', bg: 'family-1', inset: 'family-2', tint: '#e0a84e', kicker: 'For every age', text: 'A restored carousel, a narrow-gauge railway and gentle rides that suit everyone.', alt: 'A family laughing together on a ride' },
+  { slug: 'adventure-park', bg: 'adventure-1', inset: 'adventure-2', tint: '#4f9f6e', kicker: 'Above the forest floor', text: 'Canopy trails and ziplines high above the forest floor, for the bolder.', alt: 'Rope bridges high in the forest canopy' },
+  { slug: 'mystery-horror', bg: 'horror-1', inset: 'horror-2', tint: '#8a62c0', kicker: 'After dark', text: 'Dark rides and haunted halls for guests who like their thrills with the lights off.', alt: 'A haunted hall in the Mystery and Horror zone' },
+];
 
-export function FamilyScene() {
-  const family = ZONES.find((z) => z.slug === 'family-entertainment');
-  const adventure = ZONES.find((z) => z.slug === 'adventure-park');
+export function FiveWorlds() {
+  const root = useRef(null);
+  const [i, setI] = useState(0);
+  const [stack, setStack] = useState(false);
+  const N = WORLDS.length;
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1000px)');
+    const upd = () => setStack(mq.matches); upd();
+    mq.addEventListener('change', upd); return () => mq.removeEventListener('change', upd);
+  }, []);
+
+  useEffect(() => {
+    const el = root.current; if (!el || stack) return undefined;
+    let raf = 0;
+    const tick = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect(); const span = r.height - window.innerHeight; if (span <= 0) return;
+      const p = Math.min(0.9999, Math.max(0, -r.top / span));
+      el.style.setProperty('--seg', ((p * N) % 1).toFixed(3));
+      setI(Math.floor(p * N));
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    on(); window.addEventListener('scroll', on, { passive: true }); window.addEventListener('resize', on);
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf); };
+  }, [stack, N]);
+
+  const jump = (k) => {
+    if (stack) { document.getElementById(`fw-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const el = root.current; const top = el.getBoundingClientRect().top + window.scrollY; const span = el.offsetHeight - window.innerHeight;
+    window.scrollTo({ top: top + ((k + 0.5) / N) * span, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+
   return (
-    <section className="sc sc-fam" id="family-entertainment"><div className="sc-wrap">
-      <Reveal className="sc-fam-head">
-        <Chapter n="03" label="For everyone" />
-        <h2 className="sc-h">Rides for <em>every age</em></h2>
-        <p className="sc-body">{family.blurb} A restored carousel, a narrow-gauge railway and gentle rides that suit everyone, plus trails and ziplines for the bolder.</p>
-      </Reveal>
-      <div className="fam-tiles">
-        <ZoneTile zone={family} img="family-2" kicker="Family Entertainment" text="Gentle rides, classic fairground favourites and time together." />
-        <ZoneTile zone={adventure} img="adventure-2" kicker="Adventure Park" text="Canopy trails and ziplines high above the forest floor." />
+    <section className={`fw ${stack ? 'stack' : ''}`} id="zones" ref={root} aria-label="The five worlds" style={{ '--n': N }}>
+      <div className="fw-stage">
+        {WORLDS.map((w, k) => {
+          const z = ZONES.find((x) => x.slug === w.slug);
+          const live = stack || k === i;
+          return (
+            <article key={w.slug} id={`fw-${k}`} className={`fw-slide ${k === i ? 'on' : ''} ${k < i ? 'past' : ''}`} style={{ '--tint': w.tint }}
+              aria-hidden={!live} {...(!live ? { inert: '' } : {})}>
+              <div className="fw-bg"><Img name={w.bg} alt={k === i || stack ? w.alt : ''} eager={k === 0} /></div>
+              <span className="fw-shade" aria-hidden="true" />
+              <div className="fw-copy">
+                <div className="fw-kicker"><span className="n">{String(k + 1).padStart(2, '0')}</span><span className="rule" /><span>{w.kicker}</span></div>
+                <h2 className="fw-title"><span>{z.name}</span></h2>
+                <p className="fw-text">{w.text}</p>
+                <div className="fw-list"><ZoneList slug={z.slug} /></div>
+                <Link className="btn btn-light fw-cta" to={`/attractions?category=${z.slug}`}>Explore {z.name}</Link>
+              </div>
+              <figure className="fw-inset"><Img name={w.inset} alt="" /><span className="frame" aria-hidden="true" /></figure>
+            </article>
+          );
+        })}
+        <div className="fw-head" aria-hidden="true"><span>Five worlds</span><b>{String(i + 1).padStart(2, '0')}<i> / {String(N).padStart(2, '0')}</i></b></div>
+        <ol className="fw-index" aria-label="Choose a zone">
+          {WORLDS.map((w, k) => (
+            <li key={w.slug}><button type="button" className={k === i ? 'on' : ''} onClick={() => jump(k)} aria-current={k === i}>
+              <span className="n">{String(k + 1).padStart(2, '0')}</span><span className="t">{ZONES.find((x) => x.slug === w.slug).name}</span>
+            </button></li>
+          ))}
+        </ol>
+        <div className="fw-cue" aria-hidden="true"><span>Scroll</span><i /></div>
       </div>
-    </div></section>
+    </section>
   );
 }
 
