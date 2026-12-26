@@ -50,7 +50,7 @@ export function FilmReel() {
 export function AboutScene() {
   const facts = [
     { b: String(ZONES.length), t: 'Themed zones, from wave pools to haunted halls' },
-    { b: '10:00 – 20:00', t: 'Open every day of the week' },
+    { b: '10 am – 8 pm', t: 'Monday to Friday. Saturday and Sunday: 9 am to 9 pm.' },
     { b: VISIT[1] ? 'Free parking' : 'Easy access', t: 'On site, with a shuttle from the main city station' },
   ];
   return (
