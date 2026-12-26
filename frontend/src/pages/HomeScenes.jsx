@@ -1,0 +1,180 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api.js';
+import Img from '../components/Img.jsx';
+import { Parallax } from '../components/motion.jsx';
+import { Reveal, Thrill, useFetch } from '../components/ui.jsx';
+import { DINING, VISIT, ZONES } from '../content.js';
+
+const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
+
+/* Lists up to four real attractions from a category; renders nothing if the API has none. */
+export function ZoneList({ slug }) {
+  const { data } = useFetch(() => api(`/attractions?category=${slug}`, { auth: false }), [slug]);
+  const list = data?.attractions?.slice(0, 4) || [];
+  if (!list.length) return null;
+  return (
+    <ul className="zone-list">
+      {list.map((a) => <li key={a.id}><Link to={`/attractions/${a.slug}`}>{a.name}</Link><Thrill level={a.thrill_level} /></li>)}
+    </ul>
+  );
+}
+
+/* Chapter marker: big outlined numeral + label, used to give the page a film-like rhythm. */
+function Chapter({ n, label, dark }) {
+  return <div className={`sc-chapter ${dark ? 'dark' : ''}`}><span className="num" aria-hidden="true">{n}</span><span className="lbl">{label}</span></div>;
+}
+
+/* Slow marquee of the five zones, a divider between scenes. Decorative only. */
+export function Ribbon() {
+  const row = [...ZONES, ...ZONES, ...ZONES];
+  return (
+    <div className="sc-ribbon" aria-hidden="true"><div className="track">
+      {[0, 1].map((k) => <div className="set" key={k}>{row.map((z, i) => <span key={`${k}${i}`}>{z.name}<i /></span>)}</div>)}
+    </div></div>
+  );
+}
+
+export function AboutScene() {
+  const facts = [
+    { b: String(ZONES.length), t: 'Themed zones, from wave pools to haunted halls' },
+    { b: '10:00 – 20:00', t: 'Open every day of the week' },
+    { b: VISIT[1] ? 'Free parking' : 'Easy access', t: 'On site, with a shuttle from the main city station' },
+  ];
+  return (
+    <section className="sc sc-about" id="about"><div className="sc-wrap">
+      <div className="sc-about-grid">
+        <Reveal className="sc-about-copy">
+          <Chapter n="01" label="The park" />
+          <h2 className="sc-h">Five worlds.<br /><em>One unforgettable day.</em></h2>
+          <p className="sc-lead">From wave pools and canopy ziplines to coasters and haunted halls, every zone of Adventure World is built around a different kind of thrill.</p>
+          <p className="sc-body">Choose your date, pick your tickets and book online in minutes. Start with the big rides, cool off in Water World, and finish the evening with food and music.</p>
+          <Link className="sc-link" to="/attractions">See every attraction <span aria-hidden="true">→</span></Link>
+        </Reveal>
+        <Reveal className="sc-about-media">
+          <div className="main"><Parallax speed={0.07}><Img name="about-1" alt="A family walking through the park at golden hour" /></Parallax></div>
+          <div className="inset"><Img name="aerial-1" alt="The park from above at sunset" /></div>
+          <span className="frame" aria-hidden="true" />
+        </Reveal>
+      </div>
+      <Reveal className="sc-facts">{facts.map((f) => <div key={f.b}><b>{f.b}</b><span>{f.t}</span></div>)}</Reveal>
+    </div></section>
+  );
+}
+
+/* Four tall photograph panels; the active one opens up while the others fold to slim strips. */
+export function SignatureScene({ featured }) {
+  const [on, setOn] = useState(0);
+  const list = featured.slice(0, 5);
+  if (!list.length) return null;
+  return (
+    <section className="sc sc-sig" id="signature"><div className="sc-wrap">
+      <Reveal className="sc-sig-head">
+        <div><Chapter n="02" label="Signature attractions" dark /><h2 className="sc-h">Start with <em>these</em></h2></div>
+        <Link className="sc-link light" to="/attractions">All attractions <span aria-hidden="true">→</span></Link>
+      </Reveal>
+      <Reveal className="sig-panels" role="list">
+        {list.map((a, i) => (
+          <div role="listitem" key={a.id} className={`sig-p ${i === on ? 'on' : ''}`} onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)}>
+            <Link to={`/attractions/${a.slug}`} aria-label={`${a.name}, ${a.category_name}`}>
+              <Img name={a.image} alt="" />
+              <span className="shade" aria-hidden="true" />
+              <span className="idx" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="fold" aria-hidden="true">{a.name}</span>
+              <span className="open">
+                <span className="cat">{a.category_name}</span>
+                <strong>{a.name}</strong>
+                <span className="desc">{a.short_description}</span>
+                <span className="meta"><Thrill level={a.thrill_level} /><span>{a.duration_minutes} min</span><span>{a.min_height_cm ? `${a.min_height_cm} cm min` : 'No height limit'}</span></span>
+                <span className="go">Discover <i aria-hidden="true">→</i></span>
+              </span>
+            </Link>
+          </div>
+        ))}
+      </Reveal>
+    </div></section>
+  );
+}
+
+function ZoneTile({ zone, img, kicker, text }) {
+  return (
+    <Reveal className="fam-tile">
+      <Parallax speed={0.05}><Img name={img} alt="" /></Parallax>
+      <span className="shade" aria-hidden="true" />
+      <div className="body">
+        <span className="cat">{kicker}</span>
+        <h3>{zone.name}</h3>
+        <p>{text}</p>
+        <ZoneList slug={zone.slug} />
+        <Link className="btn btn-light" to={`/attractions?category=${zone.slug}`}>Explore {zone.name}</Link>
+      </div>
+    </Reveal>
+  );
+}
+
+export function FamilyScene() {
+  const family = ZONES.find((z) => z.slug === 'family-entertainment');
+  const adventure = ZONES.find((z) => z.slug === 'adventure-park');
+  return (
+    <section className="sc sc-fam" id="family-entertainment"><div className="sc-wrap">
+      <Reveal className="sc-fam-head">
+        <Chapter n="03" label="For everyone" />
+        <h2 className="sc-h">Rides for <em>every age</em></h2>
+        <p className="sc-body">{family.blurb} A restored carousel, a narrow-gauge railway and gentle rides that suit everyone, plus trails and ziplines for the bolder.</p>
+      </Reveal>
+      <div className="fam-tiles">
+        <ZoneTile zone={family} img="family-2" kicker="Family Entertainment" text="Gentle rides, classic fairground favourites and time together." />
+        <ZoneTile zone={adventure} img="adventure-2" kicker="Adventure Park" text="Canopy trails and ziplines high above the forest floor." />
+      </div>
+    </div></section>
+  );
+}
+
+export function DiningScene() {
+  return (
+    <section className="sc sc-dine" id="dining">
+      <Parallax speed={0.09} className="bg"><Img name="dining-1" alt="Guests dining outdoors under string lights at dusk" /></Parallax>
+      <span className="shade" aria-hidden="true" />
+      <div className="sc-wrap">
+        <Reveal className="sc-dine-copy">
+          <Chapter n="04" label="Food and dining" dark />
+          <h2 className="sc-h">Eat well <em>between rides</em></h2>
+          <ol className="sc-menu">{DINING.map((d, i) => (
+            <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>))}
+          </ol>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+export function TicketScene() {
+  const { data, error } = useFetch(() => api('/ticket-types', { auth: false }), []);
+  const list = (data?.ticket_types || []).slice(0, 4);
+  return (
+    <section className="sc sc-tix" id="tickets"><div className="sc-wrap">
+      <Reveal className="sc-tix-head">
+        <Chapter n="05" label="Tickets" dark />
+        <h2 className="sc-h">Pick a date. <em>Choose your tickets.</em></h2>
+        <p className="sc-body">Prices come straight from the booking system. Pay at the park, or try the clearly labelled demo payment modes.</p>
+      </Reveal>
+      {(error || !list.length)
+        ? <p className="sc-body center">Ticket prices are shown when you start booking.</p>
+        : (
+          <Reveal className="pass-grid">
+            {list.map((t) => (
+              <Link key={t.id} to="/book" className="pass">
+                <span className="kind">{t.kind}</span>
+                <h3>{t.name}</h3>
+                <p>{t.description}</p>
+                <span className="cut" aria-hidden="true" />
+                <b className="price">{inr(t.price_inr)}<small> per ticket</small></b>
+                <span className="cta">Select <i aria-hidden="true">→</i></span>
+              </Link>
+            ))}
+          </Reveal>
+        )}
+      <div className="center sc-tix-cta"><Link className="btn btn-primary btn-lg" to="/book">Start booking</Link></div>
+    </div></section>
+  );
+}

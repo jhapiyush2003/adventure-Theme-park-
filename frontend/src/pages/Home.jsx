@@ -2,42 +2,10 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
 import { Parallax, RiseText } from '../components/motion.jsx';
-import { Reveal, Thrill, useDocTitle, useFetch } from '../components/ui.jsx';
-import { CONTACT, DINING, EVENTS, VISIT, ZONES } from '../content.js';
+import { Reveal, useDocTitle, useFetch } from '../components/ui.jsx';
+import { CONTACT, EVENTS, VISIT, ZONES } from '../content.js';
 import Gallery from '../components/Gallery.jsx';
-import { AttractionCard } from './Attractions.jsx';
-
-const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
-
-/* Lists up to three real attractions from a category; renders nothing if the API has none. */
-function ZoneList({ slug }) {
-  const { data } = useFetch(() => api(`/attractions?category=${slug}`, { auth: false }), [slug]);
-  const list = data?.attractions?.slice(0, 4) || [];
-  if (!list.length) return null;
-  return (
-    <ul className="zone-list">
-      {list.map((a) => <li key={a.id}><Link to={`/attractions/${a.slug}`}>{a.name}</Link><Thrill level={a.thrill_level} /></li>)}
-    </ul>
-  );
-}
-
-function TicketPreview() {
-  const { data, error } = useFetch(() => api('/ticket-types', { auth: false }), []);
-  const list = (data?.ticket_types || []).slice(0, 4);
-  if (error || !list.length) return <p className="muted center">Ticket prices are shown when you start booking.</p>;
-  return (
-    <div className="tix-grid">
-      {list.map((t) => (
-        <Link key={t.id} to="/book" className="tix">
-          <span className="tix-kind">{t.kind}</span>
-          <h3>{t.name}</h3>
-          <p>{t.description}</p>
-          <b className="tix-price">{inr(t.price_inr)}<small> per ticket</small></b>
-        </Link>
-      ))}
-    </div>
-  );
-}
+import { AboutScene, DiningScene, FamilyScene, Ribbon, SignatureScene, TicketScene, ZoneList } from './HomeScenes.jsx';
 
 export default function Home() {
   useDocTitle('');
@@ -45,8 +13,6 @@ export default function Home() {
   const featured = data?.attractions || [];
   const extreme = ZONES.find((z) => z.slug === 'extreme-adventure');
   const water = ZONES.find((z) => z.slug === 'water-world');
-  const family = ZONES.find((z) => z.slug === 'family-entertainment');
-  const adventure = ZONES.find((z) => z.slug === 'adventure-park');
   const horror = ZONES.find((z) => z.slug === 'mystery-horror');
 
   return (<>
@@ -62,29 +28,9 @@ export default function Home() {
       <a className="scroll-cue" href="#about" aria-label="Scroll to explore"><span>Scroll</span><i /></a>
     </section>
 
-    {/* 2. About: editorial split with offset image */}
-    <section className="section about" id="about"><div className="container">
-      <div className="about-grid">
-        <Reveal className="about-copy">
-          <div className="eyebrow">The park</div>
-          <h2>Five worlds.<br />One unforgettable day.</h2>
-          <p className="lead">From wave pools and canopy ziplines to coasters and haunted halls, every zone of Adventure World is built around a different kind of thrill.</p>
-          <p className="muted">Choose your date, pick your tickets and book online in minutes. Start with the big rides, cool off in Water World, and finish the evening with food and music.</p>
-          <Link className="link-arrow" to="/attractions">See every attraction <span aria-hidden="true">→</span></Link>
-        </Reveal>
-        <Reveal className="about-media">
-          <Parallax speed={0.06}><Img name="about-1" alt="" /></Parallax>
-          <div className="about-inset"><Img name="aerial-1" alt="" /></div>
-        </Reveal>
-      </div>
-    </div></section>
-
-    {/* 3. Signature attractions: horizontal scroll rail */}
-    {featured.length > 0 && <section className="section signature" id="signature"><div className="container">
-      <Reveal className="section-head"><div className="eyebrow">Signature attractions</div><h2>Start with these</h2></Reveal>
-    </div>
-    <div className="rail" role="list">{featured.slice(0, 8).map((a) => <div role="listitem" key={a.id}><AttractionCard a={a} /></div>)}</div>
-    </section>}
+    <Ribbon />
+    <AboutScene />
+    <SignatureScene featured={featured} />
 
     {/* 4. Thrill rides: full-bleed dark, oversized type */}
     <section className="zone-full thrill" id="extreme-adventure">
@@ -106,28 +52,8 @@ export default function Home() {
       </div>
     </section>
 
-    {/* 6. Family entertainment + adventure park: overlapping mosaic */}
-    <section className="section family" id="family-entertainment"><div className="container">
-      <div className="mosaic">
-        <Reveal className="mosaic-a"><Img name="family-2" alt="" /></Reveal>
-        <Reveal className="mosaic-b"><Img name="adventure-2" alt="" /></Reveal>
-        <Reveal className="mosaic-copy">
-          <div className="eyebrow">Family entertainment</div><h2>Rides for every age</h2>
-          <p className="muted">{family.blurb} A restored carousel, a narrow-gauge railway and gentle rides that suit everyone, plus {adventure.name.toLowerCase()} trails and ziplines for the bolder.</p>
-          <ZoneList slug={family.slug} />
-          <div className="btn-row"><Link className="btn btn-dark" to={`/attractions?category=${family.slug}`}>Family rides</Link><Link className="btn btn-ghost" to={`/attractions?category=${adventure.slug}`}>Adventure Park</Link></div>
-        </Reveal>
-      </div>
-    </div></section>
-
-    {/* 7. Food and dining: menu-card layout */}
-    <section className="section dining" id="dining"><div className="container">
-      <div className="dining-grid">
-        <Reveal><div className="eyebrow">Food and dining</div><h2>Eat well between rides</h2>
-          <ol className="menu">{DINING.map((d, i) => <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>)}</ol></Reveal>
-        <Reveal className="dining-img"><Parallax speed={0.05}><Img name="dining-1" alt="" /></Parallax></Reveal>
-      </div>
-    </div></section>
+    <FamilyScene />
+    <DiningScene />
 
     {/* 8. Nighttime experiences: dark, glowing */}
     <section className="zone-full night" id="events">
@@ -143,13 +69,7 @@ export default function Home() {
     {/* 9. Gallery: cinematic stage + filmstrip */}
     <Gallery />
 
-    {/* 10. Ticket packages: live prices from the API */}
-    <section className="section tickets" id="tickets"><div className="container">
-      <Reveal className="section-head center"><div className="eyebrow">Ticket packages</div><h2>Pick a date. Choose your tickets.</h2>
-        <p className="muted">Prices come straight from the booking system. Pay at the park, or try the clearly labelled demo payment modes.</p></Reveal>
-      <Reveal><TicketPreview /></Reveal>
-      <div className="center" style={{ marginTop: 36 }}><Link className="btn btn-primary btn-lg" to="/book">Start booking</Link></div>
-    </div></section>
+    <TicketScene />
 
     {/* 11. Visitor information */}
     <section className="section dark visit" id="visit"><div className="container">
