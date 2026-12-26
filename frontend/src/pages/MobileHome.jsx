@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import Img from '../components/Img.jsx';
 import { Icon, Reveal, Thrill, useDocTitle, useFetch } from '../components/ui.jsx';
 import Gallery from '../components/Gallery.jsx';
+import { FiveWorlds } from './HomeScenes.jsx';
 import { HOURS, DINING, EVENTS, VISIT, ZONES, CONTACT } from '../content.js';
 
 export function MobileHome() {
@@ -92,10 +93,7 @@ export function Explore() {
   useDocTitle('Explore');
   return (<>
     <GuideHero img="aerial-1" eyebrow="Discover the park" title="Explore Adventure World" text="Five zones, great food and something happening every week." />
-    <section className="g-sec g-cream"><div className="g-wrap">
-      <Reveal><div className="eyebrow">Park zones</div><h2>Five worlds, one day</h2></Reveal>
-      <Reveal className="g-zones">{ZONES.map((z) => <Link key={z.slug} to={`/attractions?category=${z.slug}`} className="m-zone"><Img name={z.img} /><div><h3>{z.name}</h3><span>{z.blurb}</span></div></Link>)}</Reveal>
-    </div></section>
+    <FiveWorlds />
     <Gallery />
     <GuideSections />
   </>);
