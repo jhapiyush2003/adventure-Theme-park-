@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Img from '../components/Img.jsx';
@@ -35,6 +35,18 @@ export function Ribbon() {
   );
 }
 
+/* Two rows of photographs drifting in opposite directions: a film-reel band. Decorative, pauses on hover. */
+const REEL_A = ['extreme-1', 'water-world-2', 'adventure-2', 'night-1', 'family-2', 'horror-1', 'events-1'];
+const REEL_B = ['water-world-3', 'extreme-2', 'dining-1', 'adventure-1', 'horror-2', 'family-1', 'aerial-1'];
+export function FilmReel() {
+  const row = (keys, rev) => (
+    <div className={`reel-row ${rev ? 'rev' : ''}`}>
+      {[0, 1].map((k) => <div className="set" key={k}>{keys.map((n) => <figure key={`${k}${n}`}><Img name={n} alt="" /></figure>)}</div>)}
+    </div>
+  );
+  return <section className="sc-reel" aria-hidden="true">{row(REEL_A, false)}{row(REEL_B, true)}</section>;
+}
+
 export function AboutScene() {
   const facts = [
     { b: String(ZONES.length), t: 'Themed zones, from wave pools to haunted halls' },
@@ -65,7 +77,13 @@ export function AboutScene() {
 /* Four tall photograph panels; the active one opens up while the others fold to slim strips. */
 export function SignatureScene({ featured }) {
   const [on, setOn] = useState(0);
+  const [hold, setHold] = useState(false);
   const list = featured.slice(0, 5);
+  useEffect(() => {
+    if (hold || list.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const t = setTimeout(() => setOn((o) => (o + 1) % list.length), 4200);
+    return () => clearTimeout(t);
+  }, [on, hold, list.length]);
   if (!list.length) return null;
   return (
     <section className="sc sc-sig" id="signature"><div className="sc-wrap">
@@ -73,9 +91,10 @@ export function SignatureScene({ featured }) {
         <div><Chapter n="02" label="Signature attractions" dark /><h2 className="sc-h">Start with <em>these</em></h2></div>
         <Link className="sc-link light" to="/attractions">All attractions <span aria-hidden="true">→</span></Link>
       </Reveal>
-      <Reveal className="sig-panels" role="list">
+      <Reveal className="sig-panels" role="list" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
         {list.map((a, i) => (
           <div role="listitem" key={a.id} className={`sig-p ${i === on ? 'on' : ''}`} onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)}>
+            {i === on && !hold && <span className="sig-bar" key={`b${on}`} aria-hidden="true" />}
             <Link to={`/attractions/${a.slug}`} aria-label={`${a.name}, ${a.category_name}`}>
               <Img name={a.image} alt="" />
               <span className="shade" aria-hidden="true" />
