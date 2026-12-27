@@ -12,6 +12,7 @@ import financeRoutes from './routes/finance.js';
 import staffRoutes from './routes/staff.js';
 import maintenanceRoutes from './routes/maintenance.js';
 import meRoutes from './routes/me.js';
+import foodRoutes from './routes/food.js';
 import { DEMO_BANNER, DEMO_RECEIPT_LABEL } from './payments.js';
 
 export function createApp() {
@@ -51,6 +52,7 @@ export function createApp() {
   app.use('/api/auth/login', limiter(15 * 60 * 1000, 20));
   app.use('/api/auth/register', limiter(60 * 60 * 1000, 20));
   app.use('/api/bookings', limiter(15 * 60 * 1000, 120));
+  app.use('/api/food/orders', limiter(15 * 60 * 1000, 120));
 
   app.use('/api/auth', authRoutes);
   app.use('/api', catalogRoutes);
@@ -60,6 +62,7 @@ export function createApp() {
   app.use('/api/staff', staffRoutes);
   app.use('/api/maintenance', maintenanceRoutes);
   app.use('/api/me', meRoutes);
+  app.use('/api/food', foodRoutes);
 
   app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown API route.' } }));
   app.use(errorHandler);

@@ -50,6 +50,7 @@ function GuideSections() {
           <div className="gw-dining-side">
             <Reveal className="gw-dining-alt"><Img name="dining-2" alt="" /></Reveal>
             <ol className="menu">{DINING.map((d, i) => <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>)}</ol>
+            <p><Link className="btn btn-primary" to="/dining">Order ahead and skip the queue</Link></p>
           </div>
         </div>
       </div>

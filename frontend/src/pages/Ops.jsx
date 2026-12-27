@@ -17,7 +17,7 @@ export function OpsLayout() {
   const { user } = useAuth();
   const isStaff = user.role === 'staff' || user.role === 'admin';
   const links = [
-    isStaff && ['/staff', 'Staff desk', true], ['/staff/rides', 'Ride status'], ['/maintenance', 'Maintenance board'],
+    isStaff && ['/staff', 'Staff desk', true], isStaff && ['/staff/food', 'Food orders'], ['/staff/rides', 'Ride status'], ['/maintenance', 'Maintenance board'],
   ].filter(Boolean);
   return (<div className="admin ops"><nav className="admin-side" aria-label="Operations">
     <div className="brand" style={{ padding: '4px 14px 18px', display: 'block' }}>ADVENTURE <span>WORLD</span></div>

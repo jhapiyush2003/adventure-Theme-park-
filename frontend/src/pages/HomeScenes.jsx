@@ -206,6 +206,7 @@ export function DiningScene() {
           <ol className="sc-menu">{DINING.map((d, i) => (
             <li key={d.name}><span className="n">0{i + 1}</span><div><h3>{d.name}</h3><p>{d.text}</p></div></li>))}
           </ol>
+          <p style={{ marginTop: 24 }}><Link className="btn btn-primary" to="/dining">Order ahead</Link></p>
         </Reveal>
       </div>
     </section>

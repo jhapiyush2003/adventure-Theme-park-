@@ -17,7 +17,7 @@ export function DesktopLayout() {
       <div className="container nav">
         <Link to="/" className="brand">ADVENTURE <span>WORLD</span></Link>
         <nav className="nav-links" aria-label="Main">
-          <NavLink to="/attractions">Attractions</NavLink><NavLink to="/visit">Plan your visit</NavLink><NavLink to="/book">Tickets</NavLink>
+          <NavLink to="/attractions">Attractions</NavLink><NavLink to="/visit">Plan your visit</NavLink><NavLink to="/dining">Dining</NavLink><NavLink to="/book">Tickets</NavLink>
           {user && <NavLink to="/dashboard">Dashboard</NavLink>}{user && <NavLink to="/account/bookings">My bookings</NavLink>}
           {['staff', 'maintenance'].includes(user?.role) && <NavLink to={user.role === 'staff' ? '/staff' : '/maintenance'}>Operations</NavLink>}{user?.role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
         </nav>
@@ -33,7 +33,7 @@ export function DesktopLayout() {
         <div className="footer-grid">
           <div><div className="brand">ADVENTURE <span>WORLD</span></div><p style={{ marginTop: 12 }}>A demonstration theme park booking platform. Payments in this project are simulated.</p></div>
           <div><h4>Explore</h4><Link to="/attractions">All attractions</Link><Link to="/attractions?category=water-world">Water World</Link><Link to="/attractions?category=extreme-adventure">Extreme Adventure</Link></div>
-          <div><h4>Visit</h4><Link to="/book">Tickets</Link><Link to="/visit">Visitor information</Link><Link to="/account/bookings">My bookings</Link></div>
+          <div><h4>Visit</h4><Link to="/book">Tickets</Link><Link to="/visit">Visitor information</Link><Link to="/dining">Food and dining</Link><Link to="/account/bookings">My bookings</Link></div>
           <div><h4>Contact</h4><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a><a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`}>{CONTACT.phone}</a><span style={{ fontSize: '.92rem' }}>{CONTACT.address}</span></div>
         </div>
         <div className="footer-base"><span>© {new Date().getFullYear()} Adventure World. Demonstration project.</span><span>DEMO MODE: no real money is charged.</span></div>
@@ -43,14 +43,14 @@ export function DesktopLayout() {
 }
 
 const TABS = [
-  ['/', 'Home', 'home', true], ['/explore', 'Explore', 'compass'], ['/attractions', 'Attractions', 'ride'],
-  ['/account/bookings', 'My Bookings', 'ticket'], ['/account', 'Profile', 'user', true],
+  ['/', 'Home', 'home', true], ['/explore', 'Explore', 'compass'], ['/book', 'Tickets', 'ticket'],
+  ['/dining', 'Dining', 'food'], ['/account', 'Account', 'user', true],
 ];
 export function MobileLayout() {
   const { pathname } = useLocation();
   const activeFor = (to, exact) => (exact ? pathname === to : pathname === to || pathname.startsWith(`${to}/`));
   // /account/bookings belongs to the bookings tab, not Profile.
-  const isActive = (to, exact) => (to === '/account' ? pathname === '/account' || pathname === '/account/settings' : activeFor(to, exact));
+  const isActive = (to, exact) => (to === '/account' ? pathname === '/account' || pathname.startsWith('/account/') || pathname === '/dashboard' || pathname.startsWith('/booking/') : activeFor(to, exact));
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   return (
     <div className="m-shell mobile">

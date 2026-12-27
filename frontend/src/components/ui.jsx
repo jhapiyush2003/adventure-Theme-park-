@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export function useIsMobile(max = 768) {
   const q = `(max-width: ${max}px)`;
@@ -34,6 +35,8 @@ const P = {
   phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
   upi: 'M4 17l4-10h3l-4 10zM12 17l4-10h4l-4 10z', card: 'M3 6h18v12H3zM3 10h18M7 15h4', park: 'M4 20V10l8-6 8 6v10M9 20v-6h6v6',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  food: 'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 7.5 0 1.5 1 2.5 3.5 2.5',
+  cart: 'M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01',
 };
 export const Icon = ({ n, size = 24, stroke = 1.8 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]} /></svg>
@@ -63,10 +66,11 @@ export function Sheet({ open, onClose, title, children }) {
     document.body.style.overflow = 'hidden'; return () => { window.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [open, onClose]);
   if (!open) return null;
-  return (<>
+  // Portal to <body>: inside the animated page container the sheet would sit under the fixed tab bar.
+  return createPortal(<>
     <div className="sheet-back" onClick={onClose} />
     <div className="sheet" role="dialog" aria-modal="true" aria-label={title}><h3>{title}</h3>{children}</div>
-  </>);
+  </>, document.body);
 }
 
 export function useDocTitle(t) { useEffect(() => { document.title = t ? `${t} | Adventure World` : 'Adventure World | Theme Park Tickets and Attractions'; }, [t]); }

@@ -14,6 +14,10 @@ const Payment = lazy(() => import('./pages/Payment.jsx'));
 const BookingViews = lazy(() => import('./pages/BookingView.jsx').then((m) => ({ default: m.BookingDetail })));
 const MyBookings = lazy(() => import('./pages/BookingView.jsx').then((m) => ({ default: m.MyBookings })));
 const VisitorDashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const Dining = lazy(() => import('./pages/Dining.jsx'));
+const MyFoodOrders = lazy(() => import('./pages/FoodOrders.jsx').then((m) => ({ default: m.MyFoodOrders })));
+const FoodDesk = lazy(() => import('./pages/FoodOrders.jsx').then((m) => ({ default: m.FoodDesk })));
+const AdminFood = lazy(() => import('./pages/FoodOrders.jsx').then((m) => ({ default: m.AdminFood })));
 const O = (n) => lazy(() => import('./pages/Ops.jsx').then((m) => ({ default: m[n] })));
 const OpsLayout = O('OpsLayout'), StaffDesk = O('StaffDesk'), RideControl = O('RideControl'), MaintenanceBoard = O('MaintenanceBoard'), AdminUsers = O('AdminUsers');
 const A = (n) => lazy(() => import('./pages/Admin.jsx').then((m) => ({ default: m[n] })));
@@ -74,6 +78,8 @@ export default function App() {
           <Route path="attractions" element={<Attractions />} />
           <Route path="attractions/:slug" element={<AttractionDetail />} />
           <Route path="book" element={<Book />} />
+          <Route path="dining" element={<Dining />} />
+          <Route path="account/food" element={<RequireAuth><MyFoodOrders /></RequireAuth>} />
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="register" element={<AuthPage mode="register" />} />
           <Route path="account" element={<Account />} />
@@ -86,11 +92,12 @@ export default function App() {
         <Route element={<RequireAuth roles={['staff', 'maintenance']}><OpsLayout /></RequireAuth>}>
           <Route path="staff" element={<RequireAuth roles={['staff']}><StaffDesk /></RequireAuth>} />
           <Route path="staff/rides" element={<RideControl />} />
+          <Route path="staff/food" element={<RequireAuth roles={['staff']}><FoodDesk /></RequireAuth>} />
           <Route path="maintenance" element={<MaintenanceBoard />} />
         </Route>
         <Route path="admin" element={<RequireAuth admin><AdminLayout /></RequireAuth>}>
           <Route index element={<Dashboard />} /><Route path="bookings" element={<AdminBookings />} /><Route path="attractions" element={<AdminAttractions />} />
-          <Route path="tickets" element={<AdminTickets />} /><Route path="customers" element={<AdminCustomers />} /><Route path="users" element={<AdminUsers />} />
+          <Route path="tickets" element={<AdminTickets />} /><Route path="customers" element={<AdminCustomers />} /><Route path="users" element={<AdminUsers />} /><Route path="food" element={<AdminFood />} /><Route path="food-orders" element={<FoodDesk />} />
           {/* Finance area: backend also enforces the admin role on every /api/admin/finance call */}
           <Route path="overview" element={<FinanceOverview />} /><Route path="finance" element={<FinanceOverview />} /><Route path="revenue" element={<FinanceRevenue />} />
           <Route path="expenses" element={<FinanceExpenses />} /><Route path="maintenance" element={<FinanceMaintenance />} /><Route path="profit-loss" element={<FinanceProfitLoss />} />
