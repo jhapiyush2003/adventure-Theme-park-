@@ -120,6 +120,9 @@ Base path `/api`. Errors: `{ "error": { "code", "message", "details?" } }`. Mone
 | `GET/POST /admin/ticket-types` · `PUT/DELETE /admin/ticket-types/:id` | admin | Prices, packages, availability |
 | `GET /admin/customers` · `GET/PATCH /admin/customers/:id` | admin | Customers; `PATCH {is_active}` |
 
+## Food and dining
+Order-ahead pickup from three restaurants: `/dining` (menu, cart, checkout), `/account/food` (my orders), `/staff/food` and `/admin/food-orders` (kitchen board), `/admin/food` (sold out and price). API under `/api/food`. Migration `005_food_ordering.sql` adds the tables and a **sample** menu: edit dishes and prices in your database or Admin > Food menu. Totals are always computed on the server from database prices. No online payment is simulated for food: customers pay at the counter on collection.
+
 ## Finance dashboard
 Admin-only business intelligence at `/admin/overview`, `/admin/revenue`, `/admin/expenses`, `/admin/maintenance`, `/admin/profit-loss`, `/admin/reports`. Migrations `003` and `004` add its tables additively; run `npm run migrate` on deploy (existing data is untouched). Revenue comes only from posted ledger entries, never from simulated booking payments. Details: `docs/FINANCE_DASHBOARD.md`.
 
@@ -133,7 +136,7 @@ Admin-only business intelligence at `/admin/overview`, `/admin/revenue`, `/admin
 
 ## Testing
 ```bash
-# Backend: 51 integration tests (incl. finance) against a real PostgreSQL database (it DROPS and recreates the public schema, so use a throwaway DB)
+# Backend: 60 integration tests (incl. finance and food) against a real PostgreSQL database (it DROPS and recreates the public schema, so use a throwaway DB)
 createdb adventure_test
 TEST_DATABASE_URL=postgres://localhost/adventure_test DATABASE_URL=postgres://localhost/adventure_test npm --prefix backend test
 
