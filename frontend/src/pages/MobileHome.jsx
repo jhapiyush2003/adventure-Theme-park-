@@ -16,9 +16,9 @@ export function MobileHome() {
       <Img name="hero" eager alt="" />
       <div>
         <div className="eyebrow" style={{ color: 'var(--brass-2)' }}>{HOURS.short}</div>
-        <h1><span className="h1-line">Escape the ordinary.</span> <span className="h1-line">Enter the extraordinary.</span></h1>
-        <p className="m-sub">Unforgettable adventures, breathtaking attractions and extraordinary memories.</p>
-        <Link className="btn btn-primary btn-block" to="/book">Book your adventure</Link>
+        <h1><span className="h1-line">Where adventure</span> <span className="h1-line">meets magic</span></h1>
+        <p className="m-sub">Discover extraordinary experiences, unforgettable attractions and moments worth remembering.</p>
+        <div className="m-hero-cta"><Link className="btn btn-primary btn-block" to="/explore">Explore the park</Link><Link className="btn btn-light btn-block" to="/book">Book tickets</Link></div>
       </div>
     </section>
     <div className="m-pad">

@@ -952,3 +952,30 @@ html.lite .reel-row { animation-duration: 140s; }
 @supports not (height: 100dvh) { .sheet { max-height: 88vh; } }
 .nav-links a, .nav-actions .btn { white-space: nowrap; }
 @media (min-width: 900px) { .fd-banner { height: clamp(220px, 20vw, 360px); } }
+
+/* ---------- phone top bar and menu drawer ---------- */
+.m-topbar { position: fixed; inset: 0 0 auto 0; z-index: 55; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(6px + var(--sat)) 8px 6px 16px; min-height: calc(56px + var(--sat)); color: #fff; background: linear-gradient(rgba(7,16,30,.7), rgba(7,16,30,0)); transition: background .3s, box-shadow .3s; }
+.m-topbar.solid { background: rgba(11,29,51,.97); box-shadow: 0 2px 16px rgba(0,0,0,.25); backdrop-filter: blur(8px); }
+.m-topbar .brand { font-size: 1.05rem; letter-spacing: .14em; white-space: nowrap; }
+.m-topbar-actions { display: flex; }
+.m-icon-btn { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; color: inherit; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.m-icon-btn:active { background: rgba(255,255,255,.14); }
+.m-header .m-icon-btn { margin-right: -10px; }
+.m-hero.cine-m { padding-top: calc(72px + var(--sat)); }
+.m-hero-cta { display: grid; gap: 10px; margin-top: 6px; }
+.m-drawer-wrap { position: fixed; inset: 0; z-index: 120; pointer-events: none; visibility: hidden; transition: visibility 0s .35s; }
+.m-drawer-wrap.open { pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.m-drawer-back { position: absolute; inset: 0; background: rgba(3,8,16,.6); opacity: 0; transition: opacity .3s; } .m-drawer-wrap.open .m-drawer-back { opacity: 1; }
+.m-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(86vw, 360px); background: linear-gradient(180deg, #0b1d33, #060d18); color: #fff; display: flex; flex-direction: column; padding: calc(10px + var(--sat)) 20px calc(20px + var(--sab)); transform: translateX(100%); transition: transform .35s cubic-bezier(.2,.7,.2,1); overflow-y: auto; border-left: 1px solid rgba(225,189,121,.35); }
+.m-drawer-wrap.open .m-drawer { transform: none; }
+.m-drawer-top { display: flex; justify-content: space-between; align-items: center; min-height: 56px; margin-right: -10px; } .m-drawer-top .brand { font-size: 1rem; letter-spacing: .14em; }
+.m-drawer nav { display: grid; margin: 14px 0 20px; }
+.m-drawer nav a { display: flex; align-items: center; min-height: 52px; font: 600 1.45rem var(--display); color: rgba(255,255,255,.88); text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.08); opacity: 0; transform: translateX(16px); }
+.m-drawer-wrap.open nav a { opacity: 1; transform: none; transition: opacity .35s calc(var(--i) * 40ms + .12s), transform .35s calc(var(--i) * 40ms + .12s), color .2s; }
+.m-drawer nav a.active { color: var(--brass-2); } .m-drawer nav a.active::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--brass); margin-right: 12px; }
+.m-drawer-foot { margin-top: auto; display: grid; gap: 10px; } .m-drawer-foot span { color: rgba(255,255,255,.7); font-size: .95rem; }
+@media (prefers-reduced-motion: reduce) { .m-drawer, .m-drawer-back, .m-drawer nav a, .m-topbar { transition: none !important; } }
+.m-hero.cine-m h1 { font-size: clamp(1.9rem, 10.4vw, 3.2rem); line-height: 1.04; }
+@media (max-width: 350px) { .m-topbar { padding-left: 12px; } .m-topbar .brand { font-size: .88rem; letter-spacing: .06em; } }
+.m-topbar .brand { display: inline-flex; align-items: center; min-height: 44px; }
+.fd-cats button { min-height: 44px; }

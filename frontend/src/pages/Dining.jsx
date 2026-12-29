@@ -3,8 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { api, inr } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Img from '../components/Img.jsx';
-import { MobileHeader } from '../components/Layout.jsx';
-import { ErrorBox, Icon, PageLoad, Sheet, useDocTitle, useFetch, useIsMobile } from '../components/ui.jsx';
+import { ErrorBox, Icon, PageLoad, Sheet, useDocTitle, useFetch } from '../components/ui.jsx';
 
 const CART_KEY = 'aw_cart';
 const loadCart = () => { try { return JSON.parse(sessionStorage.getItem(CART_KEY)) || { outlet: null, lines: {} }; } catch { return { outlet: null, lines: {} }; } };
@@ -22,7 +21,7 @@ function Stepper({ qty, onChange, name }) {
 
 export default function Dining() {
   useDocTitle('Food and dining');
-  const mobile = useIsMobile(); const { user } = useAuth(); const loc = useLocation();
+  const { user } = useAuth(); const loc = useLocation();
   const { data, error, loading } = useFetch(() => api('/food/menu', { auth: false }), []);
   const [outlet, setOutlet] = useState(null); const [cat, setCat] = useState('all'); const [veg, setVeg] = useState(false); const [q, setQ] = useState('');
   const [cart, setCart] = useState(loadCart); const [open, setOpen] = useState(false); const [swap, setSwap] = useState(null);
@@ -129,5 +128,5 @@ export default function Dining() {
       </form>)}
     </Sheet>
   </>);
-  return mobile ? (<><MobileHeader title="Food and dining" />{hero}{body}</>) : (<>{hero}{body}</>);
+  return <>{hero}{body}</>;
 }
